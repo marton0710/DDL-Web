@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import {
+  NAlert,
   NButton,
   NCard,
   NForm,
@@ -11,8 +12,11 @@ import {
   NInput,
   NInputNumber,
   NModal,
+  NP,
+  NPopconfirm,
   NRadioGroup,
   NRadioButton,
+  NSpin,
   NTimePicker,
   useMessage,
 } from 'naive-ui'
@@ -36,12 +40,7 @@ import { getApiErrorMessage } from '../api/client'
 import { meetScheduleApi } from '../api/meetschedule'
 import { platformApi } from '../api/platform'
 import { qqPushApi } from '../api/qqpush'
-import type {
-  CurrentUser,
-  PlatformAuthMethod,
-  PlatformCredentials,
-  QqPushStrategy,
-} from '../api/types'
+import type { CurrentUser, QqPushStrategy } from '../api/types'
 import { PLATFORM_META, type PlatformMeta } from '../domain/platform'
 import { useSession } from '../state/session'
 import { useAuthenticationError } from '../composables/useAuthenticationError'
@@ -52,7 +51,6 @@ const { avatarText, displayName, setDisplayName } = useSession()
 const handleUnauthorized = useAuthenticationError()
 const bindDialogOpen = ref(false)
 const bindLoading = ref(false)
-const bindAuthMethod = ref<PlatformAuthMethod | null>(null)
 const qqReminderDialogOpen = ref(false)
 const qqBindingGuideOpen = ref(false)
 const qqBotNumberInput = ref<HTMLInputElement | null>(null)
@@ -63,6 +61,7 @@ const qqReminderSaving = ref(false)
 const meetScheduleSaving = ref(false)
 const icsDialogOpen = ref(false)
 
+const userInfoStatus = ref<'loading' | 'ready' | 'error'>('loading')
 const userInfo = ref<CurrentUser>({
   name: '',
   ics_url_count: 0,
@@ -105,60 +104,67 @@ const meetScheduleKey = ref('')
 type PlatformStatus = 'loading' | 'bound' | 'invalid' | 'unbound' | 'error'
 interface PlatformState extends PlatformMeta {
   status: PlatformStatus
-  actionLoading: boolean
+  unbinding: boolean
 }
 
 const platforms = reactive<PlatformState[]>(
-  PLATFORM_META.map((platform) => ({ ...platform, status: 'loading', actionLoading: false })),
+  PLATFORM_META.map((platform) => ({ ...platform, status: 'loading', unbinding: false })),
 )
 const selectedPlatform = ref<PlatformState | null>(null)
-const platformCredentials = reactive({ username: '', password: '' })
+const chaoxingCredentials = reactive({ username: '', password: '' })
 
 const profileName = computed(() => userInfo.value.name || displayName.value || '同学')
 const connectedPlatformCount = computed(() => platforms.filter((item) => item.status === 'bound').length)
+const unboundPlatforms = computed(() => platforms.filter((item) => item.status === 'unbound').map((item) => item.name))
 const meetScheduleBound = computed(() => userInfo.value.is_bound_meetschedule)
 const connectedServiceCount = computed(() => (
   Number(Boolean(userInfo.value.qqpush_config.qqchan_id))
   + Number(meetScheduleBound.value)
   + Number(userInfo.value.ics_url_count > 0)
 ))
+
+function describeQqReminder(mode: QqPushStrategy, time: string, hours: number) {
+  return mode === 'scheduled'
+    ? `每天 ${formatReminderTime(time)}（服务器时间）汇总未来 ${hours} 小时内截止的未完成作业`
+    : `每项作业截止前 ${hours} 小时提醒`
+}
+
 const qqReminderTimeSummary = computed(() => {
   const config = userInfo.value.qqpush_config
   if (!config.qqchan_id) return ''
-  if (config.qq_push_strategy === 'realtime') {
-    return `实时提醒 · 临期 ${config.qq_push_scope} 小时`
-  }
-
-  return `定时提醒 · ${formatReminderTime(config.qq_push_at)} 推送 · 临期 ${config.qq_push_scope} 小时`
+  return describeQqReminder(config.qq_push_strategy, config.qq_push_at, config.qq_push_scope)
 })
+const validReminderScope = computed(() => (
+  Number.isInteger(qqReminderForm.coverageHours) && Number(qqReminderForm.coverageHours) > 0
+))
+const qqReminderDescription = computed(() => (
+  validReminderScope.value
+    ? describeQqReminder(qqReminderForm.mode, qqReminderForm.scheduledPushTime, Number(qqReminderForm.coverageHours))
+    : '请输入至少 1 小时的整数'
+))
 const canSaveQqReminder = computed(() => (
-  Boolean(userInfo.value.qqpush_config.qqchan_id || qqReminderForm.qqchanId.trim())
-  && Number.isInteger(qqReminderForm.coverageHours)
-  && Number(qqReminderForm.coverageHours) > 0
-  && Number(qqReminderForm.coverageHours) <= 48
+  validReminderScope.value && Boolean(userInfo.value.qqpush_config.qqchan_id || qqReminderForm.qqchanId.trim())
 ))
 const canSaveMeetSchedule = computed(() => (
-  !meetScheduleBound.value && Boolean(meetScheduleKey.value.trim())
+  !meetScheduleSaving.value && !meetScheduleBound.value && Boolean(meetScheduleKey.value.trim())
 ))
 
 async function handleIcsError(error: unknown, fallback: string) {
-  if (!await handleUnauthorized(error)) message.error(getApiErrorMessage(error, fallback))
+  if (!await handleUnauthorized(error)) {
+    message.error(`${fallback}：${getApiErrorMessage(error, '请稍后重试')}`)
+  }
 }
 
-function applyCurrentUser(currentUser: CurrentUser) {
-  userInfo.value = currentUser
-  setDisplayName(currentUser.name)
-}
-
-async function loadUserInfo(): Promise<boolean> {
+async function loadUserInfo() {
+  userInfoStatus.value = 'loading'
   try {
-    const currentUser = await authApi.getCurrentUser()
-    applyCurrentUser(currentUser)
-    return true
+    userInfo.value = await authApi.getCurrentUser()
+    setDisplayName(userInfo.value.name)
+    userInfoStatus.value = 'ready'
   } catch (error) {
-    if (await handleUnauthorized(error)) return false
+    if (await handleUnauthorized(error)) return 'unauthorized'
+    userInfoStatus.value = 'error'
     message.error(getApiErrorMessage(error, '账号信息加载失败'))
-    return false
   }
 }
 
@@ -201,24 +207,27 @@ async function copyNumber(input: HTMLInputElement | null) {
   }
 }
 
-async function saveQqReminderSettings() {
-  if (!canSaveQqReminder.value) return
-  const qqchanId = qqReminderForm.qqchanId.trim() || userInfo.value.qqpush_config.qqchan_id
+async function saveQqReminderSettings(action: 'save' | 'unbind') {
+  const unbind = action === 'unbind'
+  if (qqReminderSaving.value || (!unbind && !canSaveQqReminder.value)) return
+  const config = unbind
+    ? { ...userInfo.value.qqpush_config, qqchan_id: null }
+    : {
+        qqchan_id: qqReminderForm.qqchanId.trim() || userInfo.value.qqpush_config.qqchan_id,
+        qq_push_strategy: qqReminderForm.mode,
+        qq_push_at: reminderTimeToApi(qqReminderForm.scheduledPushTime),
+        qq_push_scope: Number(qqReminderForm.coverageHours),
+      }
   qqReminderSaving.value = true
   try {
-    await qqPushApi.configure({
-      qqchan_id: qqchanId,
-      qq_push_strategy: qqReminderForm.mode,
-      qq_push_at: reminderTimeToApi(qqReminderForm.scheduledPushTime),
-      qq_push_scope: Number(qqReminderForm.coverageHours),
-    })
-    applyCurrentUser(await authApi.getCurrentUser())
+    await qqPushApi.configure(config)
+    userInfo.value.qqpush_config = config
     qqReminderForm.qqchanId = ''
     qqReminderDialogOpen.value = false
-    message.success('QQ机器人提醒设置已保存')
+    message.success(unbind ? '已取消 QQ机器人提醒绑定' : 'QQ机器人提醒设置已保存')
   } catch (error) {
     if (await handleUnauthorized(error)) return
-    message.error(getApiErrorMessage(error, 'QQ机器人提醒保存失败'))
+    message.error(getApiErrorMessage(error, unbind ? '取消 QQ机器人提醒绑定失败' : 'QQ机器人提醒保存失败'))
   } finally {
     qqReminderSaving.value = false
   }
@@ -234,7 +243,7 @@ async function saveMeetScheduleSettings() {
   meetScheduleSaving.value = true
   try {
     await meetScheduleApi.bind({ meetschedule_key: meetScheduleKey.value.trim() })
-    applyCurrentUser(await authApi.getCurrentUser())
+    userInfo.value.is_bound_meetschedule = true
     meetScheduleKey.value = ''
     meetScheduleDialogOpen.value = false
     message.success('Meet 课程表绑定完成')
@@ -243,25 +252,6 @@ async function saveMeetScheduleSettings() {
     message.error(getApiErrorMessage(error, 'Meet 课程表保存失败'))
   } finally {
     meetScheduleSaving.value = false
-  }
-}
-
-async function unbindQqReminder() {
-  qqReminderSaving.value = true
-  try {
-    await qqPushApi.configure({
-      ...userInfo.value.qqpush_config,
-      qqchan_id: null,
-    })
-    userInfo.value.qqpush_config.qqchan_id = null
-    qqReminderForm.qqchanId = ''
-    qqReminderDialogOpen.value = false
-    message.success('已取消 QQ机器人提醒绑定')
-  } catch (error) {
-    if (await handleUnauthorized(error)) return
-    message.error(getApiErrorMessage(error, '取消 QQ机器人提醒绑定失败'))
-  } finally {
-    qqReminderSaving.value = false
   }
 }
 
@@ -279,49 +269,46 @@ async function unbindMeetSchedule() {
   }
 }
 
-async function openPlatformBinding(platform: PlatformState) {
-  platform.actionLoading = true
-  try {
-    bindAuthMethod.value = await platformApi.getAuthMethod(platform.name)
-    selectedPlatform.value = platform
-    platformCredentials.username = ''
-    platformCredentials.password = ''
-    bindDialogOpen.value = true
-  } catch (error) {
-    if (await handleUnauthorized(error)) return
-    message.error(getApiErrorMessage(error, '无法获取平台认证方式'))
-  } finally {
-    platform.actionLoading = false
-  }
+function openPlatformBinding(platform: PlatformState) {
+  selectedPlatform.value = platform
+  bindDialogOpen.value = true
+}
+
+function clearChaoxingCredentials() {
+  chaoxingCredentials.username = ''
+  chaoxingCredentials.password = ''
 }
 
 async function submitPlatformBinding() {
-  if (!selectedPlatform.value || !bindAuthMethod.value) return
-  if (bindAuthMethod.value === 'password' && (!platformCredentials.username.trim() || !platformCredentials.password)) {
-    message.warning('请输入平台账号和密码')
-    return
-  }
+  const platform = selectedPlatform.value
+  if (!platform || bindLoading.value) return false
 
   bindLoading.value = true
-  const platform = selectedPlatform.value
   try {
-    const credentials: PlatformCredentials = bindAuthMethod.value === 'password'
-      ? { username: platformCredentials.username.trim(), password: platformCredentials.password }
-      : {}
-    await platformApi.bind(platform.name, credentials)
+    if (platform.name === '学习通') {
+      const username = chaoxingCredentials.username.trim()
+      const { password } = chaoxingCredentials
+      if (!username || !password) {
+        message.warning('请输入学习通账号和密码')
+        return false
+      }
+      await platformApi.bindChaoxing({ username, password })
+    } else {
+      await platformApi.bindWithIds(platform.name)
+    }
     platform.status = 'bound'
-    bindDialogOpen.value = false
     message.success(`${platform.name}绑定完成`)
+    return true
   } catch (error) {
-    if (await handleUnauthorized(error)) return
-    message.error(getApiErrorMessage(error, '平台绑定失败'))
+    if (!await handleUnauthorized(error)) message.error(getApiErrorMessage(error, '平台绑定失败'))
+    return false
   } finally {
     bindLoading.value = false
   }
 }
 
 async function unbindPlatform(platform: PlatformState) {
-  platform.actionLoading = true
+  platform.unbinding = true
   try {
     await platformApi.unbind(platform.name)
     platform.status = 'unbound'
@@ -330,7 +317,7 @@ async function unbindPlatform(platform: PlatformState) {
     if (await handleUnauthorized(error)) return
     message.error(getApiErrorMessage(error, '平台解绑失败'))
   } finally {
-    platform.actionLoading = false
+    platform.unbinding = false
   }
 }
 
@@ -338,14 +325,14 @@ function platformStatusText(status: PlatformStatus): string {
   return {
     loading: '正在检查',
     bound: '连接正常',
-    invalid: '授权已失效',
+    invalid: '连接异常',
     unbound: '尚未绑定',
     error: '状态检查失败',
   }[status]
 }
 
 onMounted(async () => {
-  if (!await loadUserInfo()) return
+  if (await loadUserInfo() === 'unauthorized') return
   await Promise.all(platforms.map(loadPlatformStatus))
 })
 </script>
@@ -368,7 +355,7 @@ onMounted(async () => {
             <h2>{{ profileName }}</h2>
             <div class="identity-stats">
               <div><strong>{{ connectedPlatformCount }}</strong><span>已连接平台</span></div>
-              <div><strong>{{ connectedServiceCount }}</strong><span>可选功能</span></div>
+              <div><strong>{{ userInfoStatus === 'ready' ? connectedServiceCount : '—' }}</strong><span>可选功能</span></div>
             </div>
           </aside>
           <section class="profile-account-actions" aria-label="账号操作">
@@ -379,7 +366,7 @@ onMounted(async () => {
         <div class="profile-content">
           <section class="profile-card platform-card">
             <header>
-              <div><span>数据来源</span><h2>学习平台</h2><p>绑定后，可在首页手动刷新各平台的作业。</p></div>
+              <div><span>数据来源</span><h2>学习平台</h2><p>在首页筛选一个平台后，点击刷新即可只更新该平台的作业。</p></div>
               <strong>{{ connectedPlatformCount }}/{{ platforms.length }} 已连接</strong>
             </header>
 
@@ -399,25 +386,38 @@ onMounted(async () => {
                   </span>
                 </div>
                 <div class="platform-actions">
-                  <InlineConfirmButton
-                    v-if="platform.status === 'bound'"
-                    label="解绑"
-                    confirm-label="确认解绑"
-                    :subject="platform.name"
-                    size="small"
-                    tertiary
-                    type="error"
-                    :loading="platform.actionLoading"
-                    @confirm="unbindPlatform(platform)"
-                  />
                   <NButton
-                    v-else
+                    v-if="platform.status === 'error'"
+                    size="small"
+                    @click="loadPlatformStatus(platform)"
+                  >重新检查</NButton>
+                  <NButton
+                    v-else-if="platform.status !== 'bound'"
                     size="small"
                     type="primary"
                     ghost
-                    :loading="platform.actionLoading"
+                    :disabled="platform.status === 'loading' || platform.unbinding"
                     @click="openPlatformBinding(platform)"
                   >{{ platform.status === 'invalid' ? '重新绑定' : '绑定' }}</NButton>
+                  <NPopconfirm
+                    v-if="platform.status === 'bound' || platform.status === 'invalid'"
+                    positive-text="确认解绑"
+                    negative-text="取消"
+                    :positive-button-props="{ type: 'error', loading: platform.unbinding }"
+                    :negative-button-props="{ disabled: platform.unbinding }"
+                    @positive-click="unbindPlatform(platform)"
+                  >
+                    <template #trigger>
+                      <NButton
+                        size="small"
+                        tertiary
+                        type="error"
+                        :loading="platform.unbinding"
+                        :aria-label="`解绑${platform.name}`"
+                      >解绑</NButton>
+                    </template>
+                    清除{{ platform.name }}凭据和已同步作业？
+                  </NPopconfirm>
                 </div>
               </article>
             </div>
@@ -425,7 +425,12 @@ onMounted(async () => {
 
           <section class="profile-card services-card">
             <header><div><span>偏好设置</span><h2>提醒与同步</h2><p>管理 QQ机器人提醒、Meet 课程表与 ICS 日历订阅。</p></div></header>
-            <NGrid class="service-grid" cols="1 700:3" :x-gap="10" :y-gap="10">
+            <NSpin v-if="userInfoStatus === 'loading'" size="small" />
+            <NAlert v-else-if="userInfoStatus === 'error'" type="warning">
+              暂时无法获取提醒与同步设置。
+              <NButton text type="primary" @click="loadUserInfo">重新加载</NButton>
+            </NAlert>
+            <NGrid v-else class="service-grid" cols="1 700:3" :x-gap="10" :y-gap="10">
               <NGridItem>
                 <div class="service-item">
                   <span class="service-icon key"><NIcon><KeyOutline /></NIcon></span>
@@ -465,19 +470,20 @@ onMounted(async () => {
 
     <IcsSubscriptionModal
       v-model:show="icsDialogOpen"
-      :count="userInfo.ics_url_count"
-      @changed="loadUserInfo"
+      v-model:count="userInfo.ics_url_count"
+      :unbound-platforms="unboundPlatforms"
       @error="handleIcsError"
     />
 
     <NModal
       v-model:show="qqReminderDialogOpen"
       :mask-closable="false"
+      :close-on-esc="!qqReminderSaving"
       @after-leave="resetQqReminderDraft"
     >
       <NCard class="profile-dialog qq-reminder-dialog" title="QQ机器人提醒" :bordered="false" role="dialog" aria-modal="true">
-        <p class="dialog-description">绑定 QQ机器人提醒并选择提醒方式，以及需要关注的未来作业临期范围。</p>
-        <NForm label-placement="top">
+        <p class="dialog-description">选择提醒方式和临期范围。每次保存时，QQ 机器人都会发送绑定确认消息。</p>
+        <NForm label-placement="top" :disabled="qqReminderSaving">
           <NFormItem label="QQ机器人绑定码">
             <div class="qq-binding-control">
               <NInput
@@ -488,7 +494,7 @@ onMounted(async () => {
               />
               <div class="binding-guide-entry">
                 <span><NIcon><HelpCircleOutline /></NIcon>还没有绑定码？</span>
-                <NButton text type="primary" @click="qqBindingGuideOpen = true">
+                <NButton text type="primary" :disabled="qqReminderSaving" @click="qqBindingGuideOpen = true">
                   查看绑定教程 <NIcon><ChevronForwardOutline /></NIcon>
                 </NButton>
               </div>
@@ -496,11 +502,11 @@ onMounted(async () => {
           </NFormItem>
           <div class="reminder-mode-field">
             <span class="reminder-field-label">提醒方式</span>
-            <NRadioGroup v-model:value="qqReminderForm.mode" name="reminder-mode" aria-label="提醒方式">
+            <NRadioGroup v-model:value="qqReminderForm.mode" :disabled="qqReminderSaving" name="reminder-mode" aria-label="提醒方式">
               <NRadioButton value="scheduled">定时提醒</NRadioButton>
               <NRadioButton value="realtime">实时提醒</NRadioButton>
             </NRadioGroup>
-            <p class="reminder-mode-description">{{ qqReminderForm.mode === 'scheduled' ? '每天按指定时刻（北京时间）汇总推送' : '在临期范围的作业推送提醒，可能存在延迟' }}</p>
+            <p class="reminder-mode-description">{{ qqReminderDescription }}</p>
           </div>
           <div
             class="reminder-setting-grid"
@@ -524,10 +530,9 @@ onMounted(async () => {
                 v-model:value="qqReminderForm.coverageHours"
                 class="setting-control"
                 :min="1"
-                :max="48"
                 :precision="0"
                 :step="1"
-                placeholder="1–48"
+                placeholder="至少 1"
               >
                 <template #suffix>小时</template>
               </NInputNumber>
@@ -535,10 +540,10 @@ onMounted(async () => {
           </div>
         </NForm>
         <div class="dialog-actions" :class="{ 'has-unbind': userInfo.qqpush_config.qqchan_id }">
-          <InlineConfirmButton v-if="userInfo.qqpush_config.qqchan_id" label="解绑" confirm-label="确认解绑" subject="QQ机器人提醒" type="error" secondary :loading="qqReminderSaving" @confirm="unbindQqReminder" />
+          <InlineConfirmButton v-if="userInfo.qqpush_config.qqchan_id" label="解绑" confirm-label="确认解绑" subject="QQ机器人提醒" type="error" secondary :loading="qqReminderSaving" @confirm="saveQqReminderSettings('unbind')" />
           <div class="dialog-primary-actions">
             <NButton :disabled="qqReminderSaving" @click="qqReminderDialogOpen = false">取消</NButton>
-            <NButton type="primary" :loading="qqReminderSaving" :disabled="!canSaveQqReminder" @click="saveQqReminderSettings">保存</NButton>
+            <NButton type="primary" :loading="qqReminderSaving" :disabled="qqReminderSaving || !canSaveQqReminder" @click="saveQqReminderSettings('save')">保存</NButton>
           </div>
         </div>
       </NCard>
@@ -615,18 +620,23 @@ onMounted(async () => {
       </NCard>
     </NModal>
 
-    <NModal v-model:show="meetScheduleDialogOpen" :mask-closable="false" @after-leave="meetScheduleKey = ''">
+    <NModal
+      v-model:show="meetScheduleDialogOpen"
+      :mask-closable="false"
+      :close-on-esc="!meetScheduleSaving"
+      @after-leave="meetScheduleKey = ''"
+    >
       <NCard class="profile-dialog" title="Meet 课程表" :bordered="false" role="dialog" aria-modal="true">
         <p class="dialog-description">
           创建具备所需权限的 API，将密钥填入下方。绑定后，作业及完成状态会与 Meet 课程表同步。
         </p>
         <div class="binding-guide-entry meet-guide-entry">
           <span><NIcon><HelpCircleOutline /></NIcon>还没有MeetSchedule Key？</span>
-          <NButton text type="primary" @click="meetScheduleGuideOpen = true">
+          <NButton text type="primary" :disabled="meetScheduleSaving" @click="meetScheduleGuideOpen = true">
             查看绑定教程 <NIcon><ChevronForwardOutline /></NIcon>
           </NButton>
         </div>
-        <NForm label-placement="top">
+        <NForm label-placement="top" :disabled="meetScheduleSaving">
           <NFormItem label="MeetSchedule Key">
             <NInput
               v-model:value="meetScheduleKey"
@@ -689,30 +699,40 @@ onMounted(async () => {
       </NCard>
     </NModal>
 
-    <NModal v-model:show="bindDialogOpen">
-      <NCard
-        class="profile-dialog"
-        :title="selectedPlatform ? `绑定${selectedPlatform.name}` : '绑定学习平台'"
-        :bordered="false"
-        role="dialog"
-        aria-modal="true"
-      >
-        <p class="dialog-description">
-          {{ bindAuthMethod === 'password'
-            ? '该平台需要独立账号密码。凭据将加密保存，以便授权失效时重新认证。'
-            : '该平台使用当前重邮统一认证身份完成绑定，无需再次输入账号密码。' }}
-        </p>
-        <NForm v-if="bindAuthMethod === 'password'" label-placement="top">
-          <NFormItem label="平台账号"><NInput v-model:value="platformCredentials.username" autocomplete="username" /></NFormItem>
-          <NFormItem label="平台密码"><NInput v-model:value="platformCredentials.password" type="password" show-password-on="click" autocomplete="current-password" /></NFormItem>
+    <NModal
+      v-model:show="bindDialogOpen"
+      preset="dialog"
+      :title="`绑定${selectedPlatform?.name ?? '学习平台'}`"
+      positive-text="确认绑定"
+      negative-text="取消"
+      :loading="bindLoading"
+      :negative-button-props="{ disabled: bindLoading }"
+      :closable="false"
+      :mask-closable="!bindLoading"
+      :close-on-esc="!bindLoading"
+      @positive-click="submitPlatformBinding"
+      @before-leave="clearChaoxingCredentials"
+    >
+      <template v-if="selectedPlatform?.name === '学习通'">
+        <NP>请使用学习通账号和密码绑定。服务端会加密保存凭据，以便登录过期后重新认证。</NP>
+        <NForm label-placement="top" :disabled="bindLoading">
+          <NFormItem label="学习通账号" :label-props="{ for: 'chaoxing-username' }">
+            <NInput
+              v-model:value="chaoxingCredentials.username"
+              :input-props="{ id: 'chaoxing-username', autocomplete: 'username' }"
+            />
+          </NFormItem>
+          <NFormItem label="学习通密码" :label-props="{ for: 'chaoxing-password' }">
+            <NInput
+              v-model:value="chaoxingCredentials.password"
+              type="password"
+              show-password-on="click"
+              :input-props="{ id: 'chaoxing-password', autocomplete: 'current-password' }"
+            />
+          </NFormItem>
         </NForm>
-        <div class="dialog-actions">
-          <div class="dialog-primary-actions">
-            <NButton @click="bindDialogOpen = false">取消</NButton>
-            <NButton type="primary" :loading="bindLoading" @click="submitPlatformBinding">确认绑定</NButton>
-          </div>
-        </div>
-      </NCard>
+      </template>
+      <NP v-else>使用当前重邮统一认证身份绑定{{ selectedPlatform?.name }}，无需再次输入账号和密码。</NP>
     </NModal>
   </div>
 </template>

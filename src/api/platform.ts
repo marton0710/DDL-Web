@@ -1,23 +1,24 @@
 import { apiRequest } from './client'
-import type {
-  PlatformAuthMethod,
-  PlatformCredentials,
-  PlatformName,
-} from './types'
+import type { LoginInput, PlatformName } from './types'
 
-function platformUrl(platform: PlatformName, action: string): string {
+const idsBindUrls = {
+  学在重邮: '/api/platform/xzcy/bind',
+  雨课堂: '/api/platform/yuketang/bind',
+}
+
+function platformUrl(platform: PlatformName, action: 'unbind' | 'valid_cookie'): string {
   return `/api/platform/${encodeURIComponent(platform)}/${action}`
 }
 
 export const platformApi = {
-  getAuthMethod(platform: PlatformName) {
-    return apiRequest<PlatformAuthMethod>(platformUrl(platform, 'auth_method'))
+  bindWithIds(platform: keyof typeof idsBindUrls) {
+    return apiRequest<void>(idsBindUrls[platform], { method: 'POST' })
   },
 
-  bind(platform: PlatformName, credentials: PlatformCredentials) {
-    return apiRequest<void>(platformUrl(platform, 'bind'), {
+  bindChaoxing({ username, password }: LoginInput) {
+    return apiRequest<void>('/api/platform/chaoxing/bind', {
       method: 'POST',
-      body: credentials,
+      body: { username, password },
     })
   },
 

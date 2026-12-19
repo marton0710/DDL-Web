@@ -1,5 +1,6 @@
 import { apiRequest, getApiUrl } from './client'
 import type { IcsSubscription, IcsSubscriptionCreated } from './types'
+import { getPlatformQuery, type PlatformFilter } from '../domain/platform'
 
 export const icsApi = {
   list() {
@@ -15,6 +16,7 @@ export const icsApi = {
   },
 }
 
-export function getIcsFeedUrl(token: string): string {
-  return new URL(getApiUrl(`/api/ics/feed/${encodeURIComponent(token)}.ics`), window.location.origin).href
+export function getIcsFeedUrl(token: string, platform: PlatformFilter = 'all'): string {
+  const path = `/api/ics/feed/${encodeURIComponent(token)}.ics${getPlatformQuery(platform)}`
+  return new URL(getApiUrl(path), window.location.origin).href
 }

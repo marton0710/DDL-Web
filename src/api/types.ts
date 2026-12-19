@@ -1,5 +1,4 @@
 export type PlatformName = '学在重邮' | '学习通' | '雨课堂'
-export type PlatformAuthMethod = 'cqupt_ids' | 'password'
 
 export interface LoginInput {
   username: string
@@ -74,8 +73,3 @@ export interface HomeworkResponse {
   last_refresh_time: string | null
   homeworks: Homework[]
 }
-
-export type PlatformCredentials = {
-  username: string
-  password: string
-} | Record<string, never>

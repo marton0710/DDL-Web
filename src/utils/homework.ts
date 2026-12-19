@@ -78,10 +78,11 @@ export function formatTimelineTime(deadline: string | null): string {
 }
 
 export function formatUpdatedAt(value: string | null): string {
-  if (!value) return '尚未同步'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '时间未知'
-  return dateTimeFormatter.format(date)
+  // 后端用 Unix 纪元表示平台还没有同步过作业。
+  const timestamp = value ? Date.parse(value) : 0
+  if (timestamp === 0) return '尚未同步'
+  if (Number.isNaN(timestamp)) return '时间未知'
+  return dateTimeFormatter.format(timestamp)
 }
 
 export function isInCurrentWeek(homework: Homework, now = new Date()): boolean {

@@ -1,13 +1,14 @@
 import { apiRequest } from './client'
 import type { HomeworkResponse } from './types'
+import { getPlatformQuery, type PlatformFilter } from '../domain/platform'
 
 export const homeworkApi = {
   getHomeworks() {
     return apiRequest<HomeworkResponse>('/api/homework')
   },
 
-  refresh() {
-    return apiRequest<string[]>('/api/homework/refresh', {
+  refresh(platform: PlatformFilter = 'all') {
+    return apiRequest<string[]>(`/api/homework/refresh${getPlatformQuery(platform)}`, {
       method: 'POST',
     })
   },
