@@ -4,9 +4,14 @@ import { useRouter } from 'vue-router'
 import { NButton, NPagination, NIcon, NInput, NSelect, NSpin, useMessage } from 'naive-ui'
 import {
   AlarmOutline,
+  AlertCircleOutline,
   CalendarOutline,
+  CheckmarkCircle,
   CheckmarkCircleOutline,
+  CheckmarkOutline,
   ClipboardOutline,
+  FlameOutline,
+  HourglassOutline,
   OpenOutline,
   RefreshOutline,
   SearchOutline,
@@ -92,6 +97,12 @@ const completionRate = computed(() => (
   statistics.value.all ? Math.round((statistics.value.done / statistics.value.all) * 100) : 0
 ))
 
+const RING_RADIUS = 38
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
+const ringDashOffset = computed(() => (
+  RING_CIRCUMFERENCE * (1 - completionRate.value / 100)
+))
+
 function homeworkSortGroup(homework: Homework, now: number): number {
   if (homework.done) return 3
 
@@ -168,12 +179,17 @@ const timelineHomeworks = computed(() =>
     .slice(0, 5),
 )
 
-const platformSummary = computed(() =>
-  PLATFORM_META.map((platform) => ({
-    ...platform,
-    count: homeworks.value.filter((item) => item.platform === platform.name && !item.done).length,
-  })),
-)
+const platformSummary = computed(() => {
+  const pendingTotal = Math.max(1, statistics.value.pending)
+  return PLATFORM_META.map((platform) => {
+    const count = homeworks.value.filter((item) => item.platform === platform.name && !item.done).length
+    return {
+      ...platform,
+      count,
+      ratio: statistics.value.pending ? Math.round((count / pendingTotal) * 100) : 0,
+    }
+  })
+})
 
 watch([taskFilter, platformFilter, courseFilter, keyword], () => {
   page.value = 1
@@ -253,21 +269,28 @@ onMounted(loadHomeworks)
 
     <main class="page-shell home-main">
       <header class="workspace-heading">
-        <div>
-          <span class="date-label">{{ todayLabel }}</span>
+        <div class="heading-copy">
+          <span class="date-pill">
+            <i class="live-dot" aria-hidden="true" />
+            {{ todayLabel }}
+          </span>
           <h1>作业总览</h1>
           <p v-if="statistics.pending">
-            还有 <strong>{{ statistics.pending }}</strong> 项待完成
-            <template v-if="statistics.soon">，其中 <em>{{ statistics.soon }}</em> 项将在 24 小时内截止</template>
+            当前还有 <strong class="tabular-nums">{{ statistics.pending }}</strong> 项待完成
+            <template v-if="statistics.soon">
+              ，其中 <em class="tabular-nums">{{ statistics.soon }}</em> 项将在 24 小时内截止
+            </template>
           </p>
-          <p v-else>当前没有待完成作业。</p>
+          <p v-else>太棒了，当前没有待完成作业。</p>
         </div>
+
         <div class="heading-actions">
-          <NButton class="heading-action" size="large" @click="calendarVisible = true">
-            <template #icon><NIcon><CalendarOutline /></NIcon></template>日历视图
+          <NButton class="heading-action calendar-btn" size="large" secondary @click="calendarVisible = true">
+            <template #icon><NIcon><CalendarOutline /></NIcon></template>
+            日历视图
           </NButton>
           <NButton
-            class="heading-action"
+            class="heading-action refresh-btn"
             type="primary"
             size="large"
             :loading="refreshing"
@@ -277,60 +300,139 @@ onMounted(loadHomeworks)
             <template #icon><NIcon><RefreshOutline /></NIcon></template>
             {{ refreshing ? '正在刷新' : '刷新作业' }}
           </NButton>
-          <small>上次更新：{{ formatUpdatedAt(lastRefreshTime) }}</small>
+          <small class="updated-time tabular-nums">上次更新：{{ formatUpdatedAt(lastRefreshTime) }}</small>
         </div>
       </header>
 
       <section class="overview-grid" aria-label="作业概况">
-        <article class="focus-card">
+        <article class="focus-card" :class="priorityHomework ? getHomeworkState(priorityHomework, now) : ''">
           <span class="focus-icon"><NIcon><AlarmOutline /></NIcon></span>
           <div class="focus-copy">
-            <span>优先关注</span>
+            <span class="focus-kicker">优先关注</span>
             <template v-if="priorityHomework">
               <a v-if="priorityHomework.url" :href="priorityHomework.url" target="_blank" rel="noopener noreferrer">
-                {{ priorityHomework.title }} <NIcon><OpenOutline /></NIcon>
+                <span>{{ priorityHomework.title }}</span>
+                <NIcon class="external-icon"><OpenOutline /></NIcon>
               </a>
               <strong v-else>{{ priorityHomework.title }}</strong>
-              <p>
+              <p class="tabular-nums">
                 {{ priorityHomework.course_name || '未分类课程' }} ·
                 {{ formatDeadlineDate(priorityHomework.deadline) }} {{ formatTimelineTime(priorityHomework.deadline) }}
               </p>
             </template>
             <template v-else>
               <strong>暂无待截止作业</strong>
+              <p>保持节奏，所有临期任务都已清空</p>
             </template>
           </div>
-          <b v-if="priorityHomework" class="focus-remaining" :class="getHomeworkState(priorityHomework, now)">
+          <b v-if="priorityHomework" class="focus-remaining tabular-nums" :class="getHomeworkState(priorityHomework, now)">
             {{ formatRemaining(priorityHomework, now) }}
           </b>
         </article>
 
-        <div class="metric-grid">
-          <article><span>待完成</span><strong>{{ statistics.pending }}</strong></article>
-          <article class="soon"><span>24 小时内</span><strong>{{ statistics.soon }}</strong></article>
-          <article class="overdue"><span>已逾期</span><strong>{{ statistics.overdue }}</strong></article>
-          <article class="done"><span>已完成</span><strong>{{ statistics.done }}</strong></article>
+        <div class="metric-grid" role="group" aria-label="快速按状态筛选">
+          <button
+            type="button"
+            class="metric-card pending"
+            :class="{ active: taskFilter === 'pending' }"
+            @click="taskFilter = 'pending'"
+          >
+            <span class="metric-icon"><NIcon><HourglassOutline /></NIcon></span>
+            <strong class="tabular-nums">{{ statistics.pending }}</strong>
+            <span>待完成</span>
+          </button>
+          <button
+            type="button"
+            class="metric-card soon"
+            :class="{ active: taskFilter === 'soon' }"
+            @click="taskFilter = 'soon'"
+          >
+            <span class="metric-icon"><NIcon><FlameOutline /></NIcon></span>
+            <strong class="tabular-nums">{{ statistics.soon }}</strong>
+            <span>24 小时内</span>
+          </button>
+          <button
+            type="button"
+            class="metric-card overdue"
+            :class="{ active: taskFilter === 'overdue' }"
+            @click="taskFilter = 'overdue'"
+          >
+            <span class="metric-icon"><NIcon><AlertCircleOutline /></NIcon></span>
+            <strong class="tabular-nums">{{ statistics.overdue }}</strong>
+            <span>已逾期</span>
+          </button>
+          <button
+            type="button"
+            class="metric-card done"
+            :class="{ active: taskFilter === 'done' }"
+            @click="taskFilter = 'done'"
+          >
+            <span class="metric-icon"><NIcon><CheckmarkCircleOutline /></NIcon></span>
+            <strong class="tabular-nums">{{ statistics.done }}</strong>
+            <span>已完成</span>
+          </button>
         </div>
       </section>
 
       <div class="workspace-grid">
         <section class="task-panel">
           <header class="panel-heading">
-            <div><h2>任务</h2><span>{{ filteredHomeworks.length }} 项结果</span></div>
-            <NInput v-model:value="keyword" class="task-search" clearable placeholder="搜索作业或课程">
+            <div class="panel-title-wrap">
+              <h2>任务列表</h2>
+              <span class="result-badge tabular-nums">{{ filteredHomeworks.length }} 项</span>
+            </div>
+            <NInput v-model:value="keyword" class="task-search" clearable placeholder="搜索作业或课程…">
               <template #prefix><NIcon><SearchOutline /></NIcon></template>
             </NInput>
           </header>
 
           <div class="task-toolbar">
             <div class="status-tabs" role="group" aria-label="任务状态筛选">
-              <NButton :type="taskFilter === 'pending' ? 'primary' : 'default'" secondary :aria-pressed="taskFilter === 'pending'" @click="taskFilter = 'pending'">
-                待完成 <span>{{ statistics.pending }}</span>
-              </NButton>
-              <NButton :type="taskFilter === 'soon' ? 'primary' : 'default'" secondary :aria-pressed="taskFilter === 'soon'" @click="taskFilter = 'soon'">即将截止</NButton>
-              <NButton :type="taskFilter === 'overdue' ? 'primary' : 'default'" secondary :aria-pressed="taskFilter === 'overdue'" @click="taskFilter = 'overdue'">已逾期</NButton>
-              <NButton :type="taskFilter === 'done' ? 'primary' : 'default'" secondary :aria-pressed="taskFilter === 'done'" @click="taskFilter = 'done'">已完成</NButton>
-              <NButton :type="taskFilter === 'all' ? 'primary' : 'default'" secondary :aria-pressed="taskFilter === 'all'" @click="taskFilter = 'all'">全部</NButton>
+              <button
+                type="button"
+                class="status-tab"
+                :class="{ active: taskFilter === 'pending' }"
+                :aria-pressed="taskFilter === 'pending'"
+                @click="taskFilter = 'pending'"
+              >
+                待完成 <em class="tabular-nums">{{ statistics.pending }}</em>
+              </button>
+              <button
+                type="button"
+                class="status-tab"
+                :class="{ active: taskFilter === 'soon' }"
+                :aria-pressed="taskFilter === 'soon'"
+                @click="taskFilter = 'soon'"
+              >
+                即将截止
+              </button>
+              <button
+                type="button"
+                class="status-tab"
+                :class="{ active: taskFilter === 'overdue' }"
+                :aria-pressed="taskFilter === 'overdue'"
+                @click="taskFilter = 'overdue'"
+              >
+                已逾期
+              </button>
+              <button
+                type="button"
+                class="status-tab"
+                :class="{ active: taskFilter === 'done' }"
+                :aria-pressed="taskFilter === 'done'"
+                @click="taskFilter = 'done'"
+              >
+                已完成
+              </button>
+              <button
+                type="button"
+                class="status-tab"
+                :class="{ active: taskFilter === 'all' }"
+                :aria-pressed="taskFilter === 'all'"
+                @click="taskFilter = 'all'"
+              >
+                全部
+              </button>
             </div>
             <div class="select-filters">
               <NSelect
@@ -359,47 +461,76 @@ onMounted(loadHomeworks)
               </colgroup>
               <thead>
                 <tr>
-                  <th>作业</th>
-                  <th>平台</th>
+                  <th>作业与课程</th>
+                  <th>来源平台</th>
                   <th>截止时间</th>
                   <th>剩余时间</th>
-                  <th>操作</th>
+                  <th>状态操作</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-if="loading">
-                  <td class="table-message" colspan="5"><NSpin size="small" />正在加载作业</td>
+                  <td class="table-message" colspan="5"><NSpin size="small" />正在加载作业…</td>
                 </tr>
                 <tr v-else-if="pagedHomeworks.length === 0">
                   <td class="table-message empty-table" colspan="5">
                     <span class="empty-icon"><NIcon><ClipboardOutline /></NIcon></span>
                     <strong>{{ homeworks.length ? '没有符合条件的作业' : '还没有同步到作业' }}</strong>
-                    <p>{{ homeworks.length ? '调整筛选条件后再看看。' : '先绑定学习平台，再点击右上角刷新作业。' }}</p>
+                    <p>{{ homeworks.length ? '试试调整筛选条件或清空搜索关键词。' : '先绑定学习平台，再点击右上角刷新作业。' }}</p>
                     <NButton v-if="homeworks.length" type="primary" secondary size="small" @click="resetFilters">清除筛选</NButton>
                     <NButton v-else type="primary" secondary size="small" @click="router.push('/profile')">去绑定平台</NButton>
                   </td>
                 </tr>
-                <tr v-for="homework in pagedHomeworks" v-else :key="homework.id ?? `${homework.platform}-${homework.title}`" :class="{ completed: homework.done }">
+                <tr
+                  v-for="homework in pagedHomeworks"
+                  v-else
+                  :key="homework.id ?? `${homework.platform}-${homework.title}`"
+                  :class="[getHomeworkState(homework, now), { completed: homework.done }]"
+                >
                   <td>
                     <div class="task-title-cell">
-                      <a v-if="homework.url" :href="homework.url" target="_blank" rel="noopener noreferrer">{{ homework.title }}</a>
+                      <a v-if="homework.url" :href="homework.url" target="_blank" rel="noopener noreferrer">
+                        <span>{{ homework.title }}</span>
+                        <NIcon class="row-link-icon"><OpenOutline /></NIcon>
+                      </a>
                       <strong v-else>{{ homework.title }}</strong>
                       <span>{{ homework.course_name || '未分类课程' }}</span>
                     </div>
                   </td>
-                  <td><span class="platform-chip" :class="getPlatformMeta(homework.platform).className"><i />{{ homework.platform }}</span></td>
-                  <td><div class="deadline-cell"><strong>{{ formatDeadlineDate(homework.deadline) }}</strong><span>{{ formatTimelineTime(homework.deadline) }}</span></div></td>
-                  <td><span class="remaining-chip" :class="getHomeworkState(homework, now)">{{ formatRemaining(homework, now) }}</span></td>
+                  <td>
+                    <span class="platform-chip" :class="getPlatformMeta(homework.platform).className">
+                      <i />{{ homework.platform }}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="deadline-cell tabular-nums">
+                      <strong>{{ formatDeadlineDate(homework.deadline) }}</strong>
+                      <span>{{ formatTimelineTime(homework.deadline) }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="remaining-chip tabular-nums" :class="getHomeworkState(homework, now)">
+                      {{ formatRemaining(homework, now) }}
+                    </span>
+                  </td>
                   <td>
                     <NButton
-                      dashed
+                      class="complete-btn"
+                      :type="homework.done ? 'success' : 'default'"
+                      :secondary="homework.done"
                       size="small"
                       :loading="!!homework.id && updatingHomeworkIds.has(homework.id)"
                       :disabled="!homework.id || updatingHomeworkIds.has(homework.id)"
                       :aria-label="`${homework.done ? '撤销完成' : '标记完成'}：${homework.title}`"
                       @click="changeCompletion(homework)"
                     >
-                      {{ homework.done ? '撤销完成' : '标记完成' }}
+                      <template #icon>
+                        <NIcon>
+                          <CheckmarkCircle v-if="homework.done" />
+                          <CheckmarkOutline v-else />
+                        </NIcon>
+                      </template>
+                      {{ homework.done ? '已完成' : '完成' }}
                     </NButton>
                   </td>
                 </tr>
@@ -408,7 +539,7 @@ onMounted(loadHomeworks)
           </div>
 
           <div class="mobile-task-list">
-            <div v-if="loading" class="mobile-loading"><NSpin size="small" />正在加载作业</div>
+            <div v-if="loading" class="mobile-loading"><NSpin size="small" />正在加载作业…</div>
             <div v-else-if="pagedHomeworks.length === 0" class="mobile-empty">
               <span class="empty-icon"><NIcon><ClipboardOutline /></NIcon></span>
               <strong>{{ homeworks.length ? '没有符合条件的作业' : '还没有同步到作业' }}</strong>
@@ -417,58 +548,129 @@ onMounted(loadHomeworks)
                 {{ homeworks.length ? '清除筛选' : '去绑定平台' }}
               </NButton>
             </div>
-            <article v-for="homework in pagedHomeworks" v-else :key="homework.id ?? `${homework.platform}-${homework.title}`" :class="{ completed: homework.done }">
+            <article
+              v-for="homework in pagedHomeworks"
+              v-else
+              :key="homework.id ?? `${homework.platform}-${homework.title}`"
+              :class="[getHomeworkState(homework, now), { completed: homework.done }]"
+            >
               <div class="mobile-task-head">
                 <span class="platform-chip" :class="getPlatformMeta(homework.platform).className"><i />{{ homework.platform }}</span>
-                <span class="remaining-chip" :class="getHomeworkState(homework, now)">{{ formatRemaining(homework, now) }}</span>
+                <span class="remaining-chip tabular-nums" :class="getHomeworkState(homework, now)">{{ formatRemaining(homework, now) }}</span>
               </div>
               <a v-if="homework.url" class="mobile-task-title" :href="homework.url" target="_blank" rel="noopener noreferrer">{{ homework.title }}</a>
               <strong v-else class="mobile-task-title">{{ homework.title }}</strong>
               <p>{{ homework.course_name || '未分类课程' }}</p>
               <footer>
-                <span><NIcon><TimeOutline /></NIcon>{{ formatDeadlineDate(homework.deadline) }} {{ formatTimelineTime(homework.deadline) }}</span>
+                <span class="tabular-nums"><NIcon><TimeOutline /></NIcon>{{ formatDeadlineDate(homework.deadline) }} {{ formatTimelineTime(homework.deadline) }}</span>
                 <NButton
-                  dashed
+                  :type="homework.done ? 'success' : 'default'"
+                  :secondary="homework.done"
                   size="small"
                   :loading="!!homework.id && updatingHomeworkIds.has(homework.id)"
                   :disabled="!homework.id || updatingHomeworkIds.has(homework.id)"
                   :aria-label="`${homework.done ? '撤销完成' : '标记完成'}：${homework.title}`"
                   @click="changeCompletion(homework)"
                 >
-                  {{ homework.done ? '撤销完成' : '标记完成' }}
+                  <template #icon>
+                    <NIcon>
+                      <CheckmarkCircle v-if="homework.done" />
+                      <CheckmarkOutline v-else />
+                    </NIcon>
+                  </template>
+                  {{ homework.done ? '已完成' : '完成' }}
                 </NButton>
               </footer>
             </article>
           </div>
 
           <footer v-if="filteredHomeworks.length" class="panel-footer">
-            <span>第 {{ page }} / {{ pageCount }} 页</span>
+            <span class="tabular-nums">第 {{ page }} / {{ pageCount }} 页 · 共 {{ filteredHomeworks.length }} 条</span>
             <NPagination v-model:page="page" class="pagination" :page-count="pageCount" :page-slot="5" size="small" aria-label="作业分页" />
           </footer>
         </section>
 
         <aside class="side-column">
           <section class="side-card upcoming-card">
-            <header><div><span>本周</span><h2>接下来截止</h2></div></header>
+            <header>
+              <div>
+                <span>本周时间线</span>
+                <h2>接下来截止</h2>
+              </div>
+              <button type="button" class="side-link-btn" @click="calendarVisible = true">日历</button>
+            </header>
             <div v-if="timelineHomeworks.length" class="upcoming-list">
               <article v-for="homework in timelineHomeworks" :key="homework.id ?? `${homework.platform}-${homework.title}`">
-                <time><strong>{{ formatTimelineDate(homework.deadline) }}</strong><span>{{ formatTimelineTime(homework.deadline) }}</span></time>
-                <div><strong>{{ homework.title }}</strong><span>{{ homework.course_name || homework.platform }}</span></div>
-                <i :class="getPlatformMeta(homework.platform).className" />
+                <span class="timeline-rail" aria-hidden="true">
+                  <i :class="getPlatformMeta(homework.platform).className" />
+                </span>
+                <div class="timeline-content">
+                  <div class="timeline-meta tabular-nums">
+                    <time>{{ formatTimelineDate(homework.deadline) }} {{ formatTimelineTime(homework.deadline) }}</time>
+                  </div>
+                  <a v-if="homework.url" :href="homework.url" target="_blank" rel="noopener noreferrer">{{ homework.title }}</a>
+                  <strong v-else>{{ homework.title }}</strong>
+                  <span>{{ homework.course_name || homework.platform }}</span>
+                </div>
               </article>
             </div>
-            <div v-else class="side-empty"><NIcon><CheckmarkCircleOutline /></NIcon><strong>本周暂无待截止作业</strong></div>
+            <div v-else class="side-empty">
+              <span class="side-empty-icon"><NIcon><CheckmarkCircleOutline /></NIcon></span>
+              <strong>本周暂无待截止作业</strong>
+              <span>轻松一下，或查看完整日历</span>
+            </div>
           </section>
 
           <section class="side-card progress-card">
-            <header><div><span>全部作业</span><h2>完成进度</h2></div><strong v-if="statistics.all">{{ completionRate }}%</strong></header>
+            <header>
+              <div>
+                <span>全部作业</span>
+                <h2>完成进度</h2>
+              </div>
+            </header>
             <template v-if="statistics.all">
-              <div class="progress-track"><i :style="{ width: `${completionRate}%` }" /></div>
-              <p>已完成 {{ statistics.done }} 项，待处理 {{ statistics.pending }} 项</p>
-              <ul>
+              <div class="progress-ring-row">
+                <div class="ring-wrapper" aria-hidden="true">
+                  <svg viewBox="0 0 92 92" class="progress-ring-svg">
+                    <defs>
+                      <linearGradient id="ddlProgressGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#3b82f6" />
+                        <stop offset="100%" stop-color="#6366f1" />
+                      </linearGradient>
+                    </defs>
+                    <circle class="ring-track" cx="46" cy="46" :r="RING_RADIUS" />
+                    <circle
+                      class="ring-fill"
+                      cx="46"
+                      cy="46"
+                      :r="RING_RADIUS"
+                      :stroke-dasharray="RING_CIRCUMFERENCE"
+                      :stroke-dashoffset="ringDashOffset"
+                    />
+                  </svg>
+                  <strong class="ring-value tabular-nums">{{ completionRate }}%</strong>
+                </div>
+                <div class="progress-stats">
+                  <div>
+                    <strong class="tabular-nums">{{ statistics.done }}</strong>
+                    <span>已完成</span>
+                  </div>
+                  <div>
+                    <strong class="tabular-nums">{{ statistics.pending }}</strong>
+                    <span>待处理</span>
+                  </div>
+                </div>
+              </div>
+
+              <ul class="platform-bars">
                 <li v-for="platform in platformSummary" :key="platform.name">
-                  <i :class="platform.className" />{{ platform.name }}
-                  <strong>{{ platform.count }} 项待办</strong>
+                  <div class="platform-bar-head">
+                    <span><i :class="platform.className" />{{ platform.name }}</span>
+                    <strong class="tabular-nums">{{ platform.count }} 项待办</strong>
+                  </div>
+                  <div class="platform-bar-track">
+                    <span :class="platform.className" :style="{ width: `${platform.ratio}%` }" />
+                  </div>
                 </li>
               </ul>
             </template>
@@ -489,7 +691,7 @@ onMounted(loadHomeworks)
 <style scoped>
 .home-main {
   width: min(1360px, calc(100% - 48px));
-  padding: 38px 0 64px;
+  padding: 34px 0 64px;
 }
 
 .workspace-heading {
@@ -497,33 +699,57 @@ onMounted(loadHomeworks)
   align-items: flex-end;
   justify-content: space-between;
   gap: 32px;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 }
 
-.date-label {
-  display: block;
-  margin-bottom: 7px;
-  color: var(--text-tertiary);
-  font-size: 14px;
+.date-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  background: var(--surface-card);
+  font-size: 12.5px;
   font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
 .workspace-heading h1 {
   margin: 0;
   color: var(--text-strong);
-  font-size: clamp(30px, 3vw, 42px);
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 800;
   line-height: 1.15;
-  letter-spacing: -1px;
+  letter-spacing: -0.9px;
 }
 
 .workspace-heading p {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   color: var(--text-secondary);
-  font-size: 15px;
+  font-size: 14.5px;
 }
 
-.workspace-heading p strong { color: var(--primary-text); }
-.workspace-heading p em { color: var(--warning-text); font-style: normal; font-weight: 700; }
+.workspace-heading p strong {
+  color: var(--primary-text);
+  font-weight: 700;
+}
+
+.workspace-heading p em {
+  color: var(--warning-text);
+  font-style: normal;
+  font-weight: 700;
+}
 
 .heading-actions {
   display: grid;
@@ -531,7 +757,11 @@ onMounted(loadHomeworks)
   gap: 8px 10px;
 }
 
-.heading-actions small {
+.refresh-btn {
+  box-shadow: 0 6px 18px -4px rgba(37, 99, 235, 0.42);
+}
+
+.updated-time {
   grid-column: 1 / -1;
   justify-self: end;
   color: var(--text-tertiary);
@@ -540,51 +770,139 @@ onMounted(loadHomeworks)
 
 .overview-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(440px, 0.75fr);
+  grid-template-columns: minmax(0, 1.18fr) minmax(460px, 0.82fr);
   gap: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .focus-card,
-.metric-grid article,
+.metric-card,
 .task-panel,
 .side-card {
   border: 1px solid var(--line);
   background: var(--surface-card);
   box-shadow: var(--shadow);
+  backdrop-filter: blur(14px);
 }
 
 .focus-card {
+  position: relative;
   min-width: 0;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
-  border-radius: 16px;
-  padding: 20px 22px;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 20px 24px;
   background: var(--focus-card-bg);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.focus-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--primary), var(--accent-indigo));
+}
+
+.focus-card.soon::before {
+  background: linear-gradient(180deg, #f59e0b, #ea580c);
+}
+
+.focus-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--primary-border);
 }
 
 .focus-icon {
-  width: 45px;
-  height: 45px;
+  width: 48px;
+  height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 13px;
-  color: var(--primary-text);
-  font-size: 25px;
-  background: var(--primary-soft-hover);
+  border-radius: 14px;
+  color: white;
+  font-size: 24px;
+  background: linear-gradient(135deg, #3b82f6, #4f46e5);
+  box-shadow: 0 8px 18px -4px rgba(37, 99, 235, 0.42);
 }
 
-.focus-copy { min-width: 0; }
-.focus-copy > span { display: block; margin-bottom: 4px; color: var(--text-tertiary); font-size: 12px; font-weight: 650; }
+.focus-card.soon .focus-icon {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  box-shadow: 0 8px 18px -4px rgba(234, 88, 12, 0.42);
+}
+
+.focus-copy {
+  min-width: 0;
+}
+
+.focus-kicker {
+  display: inline-block;
+  margin-bottom: 4px;
+  color: var(--primary-text);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.focus-card.soon .focus-kicker {
+  color: var(--warning-text);
+}
+
 .focus-copy a,
-.focus-copy > strong { max-width: 100%; display: flex; align-items: center; gap: 5px; overflow: hidden; color: var(--text-strong); font-size: 16px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
-.focus-copy a:hover { color: var(--primary-text); }
-.focus-copy p { margin: 5px 0 0; overflow: hidden; color: var(--text-tertiary); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.focus-remaining { border-radius: 999px; padding: 7px 11px; color: var(--neutral-text); background: var(--neutral-container); font-size: 12px; white-space: nowrap; }
-.focus-remaining.soon { color: var(--warning-text); background: var(--warning-container); }
+.focus-copy > strong {
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-strong);
+  font-size: 16.5px;
+  font-weight: 750;
+  transition: color 0.16s ease;
+}
+
+.focus-copy a span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focus-copy a .external-icon {
+  flex: 0 0 auto;
+  font-size: 15px;
+  opacity: 0.7;
+}
+
+.focus-copy a:hover {
+  color: var(--primary-text);
+}
+
+.focus-copy p {
+  margin: 5px 0 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focus-remaining {
+  border-radius: 999px;
+  padding: 7px 13px;
+  color: var(--primary-soft-text);
+  background: var(--primary-soft);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.focus-remaining.soon {
+  color: var(--warning-text);
+  background: var(--warning-container);
+}
 
 .metric-grid {
   display: grid;
@@ -592,227 +910,735 @@ onMounted(loadHomeworks)
   gap: 10px;
 }
 
-.metric-grid article {
+.metric-card {
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
-  padding: 15px 14px;
+  gap: 4px;
+  border-radius: 18px;
+  padding: 14px 10px;
   text-align: center;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
 }
 
-.metric-grid span { color: var(--text-tertiary); font-size: 12px; white-space: nowrap; }
-.metric-grid strong { margin-top: 4px; color: var(--text-strong); font-size: 25px; line-height: 1; }
-.metric-grid .soon strong { color: var(--warning-text); }
-.metric-grid .overdue strong { color: var(--danger-text); }
-.metric-grid .done strong { color: var(--success-text); }
+.metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+}
+
+.metric-card.active {
+  border-color: var(--primary-border);
+  box-shadow: 0 0 0 2px var(--focus-ring), var(--shadow);
+}
+
+.metric-icon {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font-size: 16px;
+  margin-bottom: 2px;
+}
+
+.metric-card.pending .metric-icon { color: var(--primary-text); background: var(--primary-soft); }
+.metric-card.soon .metric-icon { color: var(--warning-text); background: var(--warning-container); }
+.metric-card.overdue .metric-icon { color: var(--danger-text); background: var(--danger-container); }
+.metric-card.done .metric-icon { color: var(--success-text); background: var(--success-container); }
+
+.metric-card strong {
+  color: var(--text-strong);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.metric-card.soon strong { color: var(--warning-text); }
+.metric-card.overdue strong { color: var(--danger-text); }
+.metric-card.done strong { color: var(--success-text); }
+
+.metric-card > span:last-child {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 
 .workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) 332px;
   align-items: start;
-  gap: 18px;
+  gap: 20px;
 }
 
 .task-panel,
-.side-card { border-radius: 16px; }
-.task-panel { min-width: 0; overflow: hidden; }
+.side-card {
+  border-radius: 20px;
+}
+
+.task-panel {
+  min-width: 0;
+  overflow: hidden;
+}
 
 .panel-heading {
-  min-height: 72px;
+  min-height: 68px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 14px 20px;
+  padding: 14px 22px;
   border-bottom: 1px solid var(--line-soft);
 }
 
-.panel-heading > div { display: flex; align-items: baseline; gap: 10px; }
-.panel-heading h2 { margin: 0; color: var(--text-strong); font-size: 19px; }
-.panel-heading span { color: var(--text-tertiary); font-size: 12px; }
-.task-search { width: 250px; }
+.panel-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.panel-heading h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.result-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  background: var(--surface-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.task-search {
+  width: 260px;
+}
 
 .task-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 12px 20px;
+  padding: 12px 22px;
   border-bottom: 1px solid var(--line-soft);
   background: var(--surface-subtle);
 }
 
-.status-tabs { display: flex; gap: 4px; }
+.status-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
 
-.select-filters { display: flex; gap: 8px; }
-.filter-select { flex: 0 0 auto; }
-.platform-filter { width: 150px; }
-.course-filter { width: 196px; }
+.status-tab {
+  height: 31px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--text-secondary);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.status-tab:hover {
+  color: var(--text-strong);
+}
+
+.status-tab.active {
+  color: var(--primary-text);
+  background: var(--surface-card-solid);
+  box-shadow: var(--shadow-xs);
+}
+
+.status-tab em {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 11px;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.select-filters {
+  display: flex;
+  gap: 8px;
+}
+
+.filter-select {
+  flex: 0 0 auto;
+}
+
+.platform-filter { width: 142px; }
+.course-filter { width: 186px; }
 
 .desktop-task-list { overflow-x: auto; }
 .desktop-task-list table { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; }
-.desktop-task-list .task-col-action { width: 112px; }
-.desktop-task-list .task-col-platform { width: 112px; }
-.desktop-task-list .task-col-deadline { width: 130px; }
-.desktop-task-list .task-col-remaining { width: 172px; }
-.desktop-task-list th { height: 42px; padding: 0 12px; color: var(--text-tertiary); background: var(--table-head-bg); font-size: 11px; font-weight: 650; text-align: left; }
-.desktop-task-list td { height: 70px; border-top: 1px solid var(--line-soft); padding: 9px 12px; color: var(--text-secondary); font-size: 13px; }
-.desktop-task-list tbody tr { transition: background 0.15s ease; }
-.desktop-task-list tbody tr:hover { background: var(--surface-hover); }
-.desktop-task-list tbody tr.completed { opacity: 0.6; }
-.desktop-task-list tbody tr.completed .task-title-cell a,
-.desktop-task-list tbody tr.completed .task-title-cell > strong { text-decoration: line-through; }
+.desktop-task-list .task-col-action { width: 108px; }
+.desktop-task-list .task-col-platform { width: 116px; }
+.desktop-task-list .task-col-deadline { width: 132px; }
+.desktop-task-list .task-col-remaining { width: 158px; }
 
-.task-title-cell { min-width: 0; display: grid; gap: 4px; }
+.desktop-task-list th {
+  height: 42px;
+  padding: 0 14px;
+  color: var(--text-tertiary);
+  background: var(--table-head-bg);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  text-align: left;
+}
+
+.desktop-task-list th:first-child,
+.desktop-task-list td:first-child {
+  padding-left: 22px;
+}
+
+.desktop-task-list th:last-child,
+.desktop-task-list td:last-child {
+  padding-right: 22px;
+}
+
+.desktop-task-list td {
+  height: 70px;
+  border-top: 1px solid var(--line-soft);
+  padding: 10px 14px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.desktop-task-list tbody tr {
+  transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.desktop-task-list tbody tr.soon td:first-child {
+  box-shadow: inset 3px 0 0 var(--warning-text);
+}
+
+.desktop-task-list tbody tr.overdue td:first-child {
+  box-shadow: inset 3px 0 0 var(--danger-text);
+}
+
+.desktop-task-list tbody tr.completed td:first-child {
+  box-shadow: inset 3px 0 0 var(--success-text);
+}
+
+.desktop-task-list tbody tr:hover {
+  background: var(--surface-hover);
+}
+
+.desktop-task-list tbody tr.completed {
+  opacity: 0.62;
+}
+
+.desktop-task-list tbody tr.completed .task-title-cell a,
+.desktop-task-list tbody tr.completed .task-title-cell > strong {
+  text-decoration: line-through;
+}
+
+.task-title-cell {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
 .task-title-cell a,
-.task-title-cell > strong { overflow: hidden; color: var(--text-strong); font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.task-title-cell a:hover { color: var(--primary-text); }
-.task-title-cell span { overflow: hidden; color: var(--text-tertiary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.task-title-cell > strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  color: var(--text-strong);
+  font-size: 14px;
+  font-weight: 650;
+  transition: color 0.15s ease;
+}
+
+.task-title-cell a span,
+.task-title-cell > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-title-cell .row-link-icon {
+  flex: 0 0 auto;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.desktop-task-list tbody tr:hover .row-link-icon {
+  opacity: 0.7;
+}
+
+.task-title-cell a:hover {
+  color: var(--primary-text);
+}
+
+.task-title-cell > span {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .platform-chip,
-.remaining-chip { display: inline-flex; align-items: center; border-radius: 999px; white-space: nowrap; }
-.platform-chip { gap: 6px; padding: 6px 9px; color: var(--neutral-text); background: var(--neutral-container); font-size: 11px; font-weight: 650; }
-.platform-chip i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.remaining-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.platform-chip {
+  gap: 6px;
+  padding: 5px 10px;
+  color: var(--neutral-text);
+  background: var(--neutral-container);
+  font-size: 11.5px;
+  font-weight: 650;
+}
+
+.platform-chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .platform-chip.cqupt { color: var(--primary-text); background: var(--primary-soft); }
 .platform-chip.chaoxing { color: var(--danger-text); background: var(--danger-container); }
 .platform-chip.yuketang { color: var(--success-text); background: var(--success-container); }
-.remaining-chip { padding: 6px 9px; color: var(--neutral-text); background: var(--neutral-container); font-size: 11px; font-weight: 700; }
+
+.remaining-chip {
+  padding: 5px 10px;
+  color: var(--neutral-text);
+  background: var(--neutral-container);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
 .remaining-chip.soon { color: var(--warning-text); background: var(--warning-container); }
 .remaining-chip.overdue { color: var(--danger-text); background: var(--danger-container); }
 .remaining-chip.done { color: var(--success-text); background: var(--success-container); }
 
-.deadline-cell { display: grid; gap: 3px; }
-.deadline-cell strong { color: var(--text-secondary); font-size: 12px; font-weight: 650; }
-.deadline-cell span { color: var(--text-tertiary); font-size: 11px; }
+.deadline-cell {
+  display: grid;
+  gap: 3px;
+}
 
-.table-message { height: 285px !important; text-align: center !important; }
+.deadline-cell strong {
+  color: var(--text-strong);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.deadline-cell span {
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+}
+
+.complete-btn {
+  min-width: 76px;
+}
+
+.table-message { height: 290px !important; text-align: center !important; }
 .table-message :deep(.n-spin) { margin-right: 8px; vertical-align: middle; }
 .empty-table > * { display: block; margin-left: auto; margin-right: auto; }
 .empty-table strong { margin-top: 12px; color: var(--text-strong); font-size: 15px; }
-.empty-table p { margin-top: 6px; margin-bottom: 14px; color: var(--text-tertiary); font-size: 12px; }
-.empty-icon { width: 44px; height: 44px; display: inline-flex !important; align-items: center; justify-content: center; border-radius: 13px; color: var(--primary-text); background: var(--primary-soft); font-size: 23px; }
+.empty-table p { margin-top: 6px; margin-bottom: 16px; color: var(--text-tertiary); font-size: 13px; }
+.empty-icon {
+  width: 48px;
+  height: 48px;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  color: var(--primary-text);
+  background: var(--primary-soft);
+  font-size: 24px;
+}
 
 .mobile-task-list { display: none; }
 
 .panel-footer {
-  min-height: 57px;
+  min-height: 58px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 20px;
+  padding: 10px 22px;
   border-top: 1px solid var(--line-soft);
+  color: var(--text-tertiary);
+  font-size: 12.5px;
+}
+
+.pagination { display: flex; gap: 5px; }
+
+.side-column { display: grid; gap: 20px; }
+.side-card { overflow: hidden; padding: 20px; }
+.side-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.side-card header span { display: block; margin-bottom: 3px; color: var(--primary-text); font-size: 11px; font-weight: 700; letter-spacing: 0.3px; }
+.side-card header h2 { margin: 0; color: var(--text-strong); font-size: 17px; font-weight: 750; }
+
+.side-link-btn {
+  border: 0;
+  border-radius: 8px;
+  padding: 5px 10px;
+  color: var(--primary-text);
+  background: var(--primary-soft);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.side-link-btn:hover {
+  background: var(--primary-soft-hover);
+}
+
+.upcoming-list {
+  display: grid;
+  margin-top: 16px;
+}
+
+.upcoming-list article {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.upcoming-list article:last-child {
+  padding-bottom: 2px;
+}
+
+.timeline-rail {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+.upcoming-list article:not(:last-child) .timeline-rail::after {
+  content: '';
+  position: absolute;
+  top: 16px;
+  bottom: -16px;
+  width: 2px;
+  background: var(--line);
+}
+
+.timeline-rail i {
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--surface-card-solid);
+}
+
+.timeline-rail i.cqupt,
+.platform-bars i.cqupt,
+.platform-bar-track span.cqupt { background: #2563eb; }
+
+.timeline-rail i.chaoxing,
+.platform-bars i.chaoxing,
+.platform-bar-track span.chaoxing { background: #e11d48; }
+
+.timeline-rail i.yuketang,
+.platform-bars i.yuketang,
+.platform-bar-track span.yuketang { background: #059669; }
+
+.timeline-content {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.timeline-meta time {
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.timeline-content a,
+.timeline-content strong {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.timeline-content a:hover {
+  color: var(--primary-text);
+}
+
+.timeline-content span {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-empty {
+  min-height: 196px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.side-empty-icon {
+  width: 46px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  color: var(--success-text);
+  background: var(--success-container);
+  font-size: 26px;
+}
+
+.side-empty strong {
+  color: var(--text-strong);
+  font-size: 13.5px;
+}
+
+.side-empty span {
+  margin-top: 4px;
   color: var(--text-tertiary);
   font-size: 12px;
 }
-.pagination { display: flex; gap: 5px; }
 
-.side-column { display: grid; gap: 18px; }
-.side-card { overflow: hidden; padding: 18px; }
-.side-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.side-card header span { display: block; margin-bottom: 3px; color: var(--text-tertiary); font-size: 11px; font-weight: 650; text-transform: uppercase; }
-.side-card header h2 { margin: 0; color: var(--text-strong); font-size: 17px; }
+.progress-ring-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: var(--surface-subtle);
+}
 
-.upcoming-list { display: grid; margin-top: 14px; }
-.upcoming-list article { position: relative; display: grid; grid-template-columns: 58px minmax(0, 1fr) 5px; align-items: center; gap: 10px; min-height: 62px; border-top: 1px solid var(--line-soft); }
-.upcoming-list article:first-child { border-top: 0; }
-.upcoming-list time { display: grid; gap: 2px; }
-.upcoming-list time strong { color: var(--text-secondary); font-size: 12px; }
-.upcoming-list time span { color: var(--text-tertiary); font-size: 10px; }
-.upcoming-list article > div { min-width: 0; display: grid; gap: 4px; }
-.upcoming-list article > div strong { overflow: hidden; color: var(--text-strong); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.upcoming-list article > div span { overflow: hidden; color: var(--text-tertiary); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.upcoming-list article > i { width: 5px; height: 28px; border-radius: 4px; }
-.upcoming-list i.cqupt,
-.progress-card li i.cqupt { background: #1769e8; }
-.upcoming-list i.chaoxing,
-.progress-card li i.chaoxing { background: #d12c43; }
-.upcoming-list i.yuketang,
-.progress-card li i.yuketang { background: #07968c; }
+.ring-wrapper {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  flex: 0 0 82px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
-.side-empty { min-height: 210px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-secondary); text-align: center; }
-.side-empty :deep(.n-icon) { margin-bottom: 8px; color: var(--success-text); font-size: 32px; }
-.side-empty strong { color: var(--text-secondary); font-size: 13px; }
-.side-empty span { margin-top: 4px; font-size: 11px; }
+.progress-ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
 
-.progress-card header > strong { color: var(--primary-text); font-size: 25px; }
-.progress-track { height: 8px; overflow: hidden; margin: 18px 0 8px; border-radius: 99px; background: var(--neutral-container); }
-.progress-track i { height: 100%; display: block; border-radius: inherit; background: linear-gradient(90deg, #1769e8, #4b91f3); transition: width 0.4s ease; }
-.progress-card > p { margin: 0 0 14px; color: var(--text-secondary); font-size: 11px; }
-.progress-card ul { display: grid; gap: 10px; margin: 0; border-top: 1px solid var(--line-soft); padding: 14px 0 0; list-style: none; }
-.progress-card li { display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 11px; }
-.progress-card li i { width: 7px; height: 7px; border-radius: 50%; }
-.progress-card li strong { color: var(--text-secondary); font-size: 10px; font-weight: 600; }
-.progress-empty { min-height: 188px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-secondary); text-align: center; }
-.progress-empty > strong { margin-top: 10px; color: var(--text-secondary); font-size: 13px; }
-.progress-empty > p { margin: 5px 0 0; font-size: 11px; }
+.ring-track {
+  fill: none;
+  stroke: var(--neutral-container);
+  stroke-width: 8;
+}
 
-@media (max-width: 1120px) {
+.ring-fill {
+  fill: none;
+  stroke: url(#ddlProgressGrad);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ring-value {
+  position: absolute;
+  color: var(--text-strong);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.progress-stats {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.progress-stats div {
+  display: grid;
+  gap: 2px;
+}
+
+.progress-stats strong {
+  color: var(--text-strong);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.progress-stats span {
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+.platform-bars {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.platform-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+}
+
+.platform-bar-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.platform-bar-head i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.platform-bar-head strong {
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.platform-bar-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--neutral-container);
+}
+
+.platform-bar-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.4s ease;
+}
+
+.progress-empty {
+  min-height: 188px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.progress-empty > strong {
+  margin-top: 10px;
+  color: var(--text-strong);
+  font-size: 13.5px;
+}
+
+.progress-empty > p {
+  margin: 5px 0 0;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+@media (max-width: 1140px) {
   .overview-grid { grid-template-columns: 1fr; }
   .workspace-grid { grid-template-columns: 1fr; }
   .side-column { grid-template-columns: 1fr 1fr; }
-  .upcoming-list { grid-template-columns: 1fr 1fr; column-gap: 18px; }
-  .upcoming-list article:nth-child(2) { border-top: 0; }
 }
 
 @media (max-width: 820px) {
-  .home-main { width: min(100% - 28px, 1360px); padding-top: 26px; }
+  .home-main { width: min(100% - 28px, 1360px); padding-top: 24px; }
   .workspace-heading { align-items: flex-start; }
   .metric-grid { grid-template-columns: repeat(2, 1fr); }
   .task-toolbar { align-items: stretch; flex-direction: column; }
-  .status-tabs { overflow-x: auto; padding-bottom: 2px; }
+  .status-tabs { overflow-x: auto; }
   .filter-select { flex: 1; width: auto; }
   .desktop-task-list table { min-width: 720px; }
+  .side-column { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {
-  .home-main { width: min(100% - 20px, 1360px); padding: 22px 0 42px; }
-  .workspace-heading { flex-direction: column; gap: 18px; }
-  .workspace-heading h1 { font-size: 30px; }
+  .home-main { width: min(100% - 20px, 1360px); padding: 20px 0 42px; }
+  .workspace-heading { flex-direction: column; gap: 16px; }
+  .workspace-heading h1 { font-size: 28px; }
   .heading-actions { width: 100%; }
-  .heading-actions small { justify-self: center; }
-  .overview-grid { gap: 10px; }
+  .updated-time { justify-self: center; }
+  .overview-grid { gap: 12px; }
   .focus-card { grid-template-columns: auto minmax(0, 1fr); padding: 16px; }
   .focus-remaining { grid-column: 2; justify-self: start; }
   .metric-grid { gap: 8px; }
-  .metric-grid article { padding: 13px; }
-  .metric-grid strong { font-size: 22px; }
+  .metric-card { padding: 12px 10px; }
+  .metric-card strong { font-size: 22px; }
   .workspace-grid,
-  .side-column { gap: 12px; }
+  .side-column { gap: 14px; }
   .side-column { display: contents; }
   .upcoming-card { order: -1; }
-  .upcoming-list { grid-template-columns: 1fr; }
-  .upcoming-list article:nth-child(2) { border-top: 1px solid var(--line-soft); }
   .panel-heading { align-items: stretch; flex-direction: column; padding: 16px; }
   .task-search { width: 100%; }
   .task-toolbar { padding: 10px 12px 12px; }
   .select-filters { display: grid; grid-template-columns: 1fr 1fr; }
   .desktop-task-list { display: none; }
   .mobile-task-list { width: 100%; min-width: 0; display: grid; gap: 10px; overflow: hidden; padding: 12px; background: var(--mobile-list-bg); }
-  .mobile-task-list article { width: 100%; min-width: 0; max-width: 100%; border: 1px solid var(--line); border-radius: 13px; padding: 14px; background: var(--surface-elevated); }
+  .mobile-task-list article { width: 100%; min-width: 0; max-width: 100%; border: 1px solid var(--line); border-left: 3px solid var(--primary); border-radius: 14px; padding: 14px; background: var(--surface-elevated); box-shadow: var(--shadow-xs); }
+  .mobile-task-list article.soon { border-left-color: var(--warning-text); }
+  .mobile-task-list article.overdue { border-left-color: var(--danger-text); }
+  .mobile-task-list article.completed { border-left-color: var(--success-text); opacity: 0.65; }
   .mobile-task-list article > * { min-width: 0; }
-  .mobile-task-list article.completed { opacity: 0.6; }
-  .mobile-task-head { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; margin-bottom: 11px; }
+  .mobile-task-head { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; margin-bottom: 10px; }
   .mobile-task-head .platform-chip { flex: 0 0 auto; }
   .mobile-task-head .remaining-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-  .mobile-task-title { display: -webkit-box; overflow: hidden; color: var(--text-strong); font-size: 14px; font-weight: 750; line-height: 1.45; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .mobile-task-list article > p { margin: 5px 0 13px; color: var(--text-tertiary); font-size: 11px; }
-  .mobile-task-list article footer { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px 12px; border-top: 1px solid var(--line-soft); padding-top: 11px; }
-  .mobile-task-list article footer > span { min-width: 0; display: flex; align-items: center; gap: 5px; color: var(--text-tertiary); font-size: 10px; overflow-wrap: anywhere; }
+  .mobile-task-title { display: -webkit-box; overflow: hidden; color: var(--text-strong); font-size: 14.5px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .mobile-task-list article.completed .mobile-task-title { text-decoration: line-through; }
+  .mobile-task-list article > p { margin: 4px 0 12px; overflow: hidden; color: var(--text-tertiary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-task-list article footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+  .mobile-task-list article footer > span { display: inline-flex; align-items: center; gap: 5px; color: var(--text-secondary); font-size: 12px; }
   .mobile-loading,
-  .mobile-empty { min-height: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 12px; text-align: center; }
-  .mobile-loading { flex-direction: row; gap: 8px; }
-  .mobile-empty strong { margin-top: 12px; color: var(--text-secondary); font-size: 14px; }
-  .mobile-empty p { margin: 6px 0 14px; }
-  .panel-footer { padding: 10px 12px; }
+  .mobile-empty { padding: 48px 16px; text-align: center; color: var(--text-secondary); }
+  .mobile-empty { display: flex; flex-direction: column; align-items: center; }
+  .mobile-empty strong { margin-top: 12px; color: var(--text-strong); font-size: 15px; }
+  .mobile-empty p { margin: 6px 0 14px; color: var(--text-tertiary); font-size: 12.5px; }
+  .panel-footer { flex-direction: column; gap: 10px; padding: 14px 16px; }
 }
-
-@media (max-width: 390px) {
-  .panel-footer > span { display: none; }
-  .pagination { width: 100%; justify-content: center; }
-}
-
-.heading-action { width: 100%; }
 </style>

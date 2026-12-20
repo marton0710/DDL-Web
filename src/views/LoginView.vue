@@ -3,6 +3,8 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { NButton, NCheckbox, NIcon, NInput, NQrCode, NSpin, useMessage } from 'naive-ui'
 import {
+  AlarmOutline,
+  CalendarOutline,
   EyeOffOutline,
   EyeOutline,
   LayersOutline,
@@ -206,13 +208,30 @@ onBeforeUnmount(() => cancelQRCodeFlow())
           alt="聚合截止线"
         />
       </RouterLink>
-      <ThemeSelect />
+      <div class="login-header-actions">
+        <button type="button" class="header-text-link" @click="privacyVisible = true">隐私说明</button>
+        <ThemeSelect />
+      </div>
     </header>
 
     <main class="login-main">
-      <section class="login-art" aria-label="聚合截止时间插画">
-        <div class="art-glow" />
-        <img src="/assets/illustrations/deadline-calendar.png" alt="日历、绿植与时钟" />
+      <section class="login-art" aria-label="聚合截止时间简介与插画">
+        <div class="art-copy">
+          <span class="hero-badge">CQUPT 作业与截止时间聚合</span>
+          <h2>让每一个截止时间，<span>都清晰可见</span></h2>
+          <p>一站式汇总学在重邮、学习通与雨课堂作业，配合临期提醒与日历订阅，不再错过任何一次提交。</p>
+        </div>
+
+        <div class="art-visual">
+          <div class="art-glow" />
+          <img src="/assets/illustrations/deadline-calendar.png" alt="日历、绿植与时钟" />
+        </div>
+
+        <div class="hero-pills">
+          <span><NIcon><LayersOutline /></NIcon>多平台聚合</span>
+          <span><NIcon><AlarmOutline /></NIcon>24h 临期提醒</span>
+          <span><NIcon><CalendarOutline /></NIcon>ICS 日历同步</span>
+        </div>
       </section>
 
       <section class="login-card">
@@ -222,28 +241,32 @@ onBeforeUnmount(() => cancelQRCodeFlow())
         </div>
 
         <div class="login-method-tabs" role="tablist" aria-label="登录方式">
-          <NButton
+          <button
             id="password-login-tab"
+            type="button"
+            class="method-tab"
+            :class="{ active: loginMethod === 'password' }"
             role="tab"
             :aria-selected="loginMethod === 'password'"
-            :type="loginMethod === 'password' ? 'primary' : 'default'" secondary
             @click="selectLoginMethod('password')"
           >
-            <template #icon><NIcon :size="18"><LockClosedOutline /></NIcon></template>
-            密码登录
-          </NButton>
-          <NButton
+            <NIcon :size="17"><LockClosedOutline /></NIcon>
+            <span>密码登录</span>
+          </button>
+          <button
             id="qrcode-login-tab"
+            type="button"
+            class="method-tab"
+            :class="{ active: loginMethod === 'qrcode' }"
             role="tab"
             :aria-selected="loginMethod === 'qrcode'"
-            :type="loginMethod === 'qrcode' ? 'primary' : 'default'" secondary
             :disabled="checkingSession"
             :title="!privacyAccepted ? '请先确认隐私政策' : undefined"
             @click="selectLoginMethod('qrcode')"
           >
-            <template #icon><NIcon :size="18"><QrCodeOutline /></NIcon></template>
-            扫码登录
-          </NButton>
+            <NIcon :size="17"><QrCodeOutline /></NIcon>
+            <span>扫码登录</span>
+          </button>
         </div>
 
         <div
@@ -264,20 +287,20 @@ onBeforeUnmount(() => cancelQRCodeFlow())
             <NQrCode
               v-else-if="qrCodeUrl"
               :value="qrCodeUrl"
-              :size="218"
+              :size="214"
               :padding="12"
               error-correction-level="H"
-              color="#101828"
+              color="#0f172a"
               background-color="#ffffff"
             />
-            <NIcon v-else :size="70"><QrCodeOutline /></NIcon>
+            <NIcon v-else :size="68"><QrCodeOutline /></NIcon>
 
             <div
               v-if="qrCodeState === 'expired' || qrCodeState === 'error'"
               class="qrcode-retry-overlay"
             >
               <NButton type="primary" size="large" @click="loadQRCode">
-                <template #icon><NIcon :size="25"><RefreshOutline /></NIcon></template>
+                <template #icon><NIcon :size="22"><RefreshOutline /></NIcon></template>
                 <span>刷新二维码</span>
               </NButton>
             </div>
@@ -307,7 +330,7 @@ onBeforeUnmount(() => cancelQRCodeFlow())
           @submit.prevent="submitLogin"
         >
           <NInput v-model:value="account" size="large" placeholder="统一认证码" aria-label="统一认证码" autocomplete="username">
-            <template #prefix><NIcon :size="25"><PersonOutline /></NIcon></template>
+            <template #prefix><NIcon :size="20"><PersonOutline /></NIcon></template>
           </NInput>
           <NInput
             v-model:value="password"
@@ -317,10 +340,10 @@ onBeforeUnmount(() => cancelQRCodeFlow())
             aria-label="密码"
             autocomplete="current-password"
           >
-            <template #prefix><NIcon :size="23"><LockClosedOutline /></NIcon></template>
+            <template #prefix><NIcon :size="19"><LockClosedOutline /></NIcon></template>
             <template #suffix>
               <NButton text :aria-label="showPassword ? '隐藏密码' : '显示密码'" @click="showPassword = !showPassword">
-                <template #icon><NIcon :size="23"><EyeOffOutline v-if="showPassword" /><EyeOutline v-else /></NIcon></template>
+                <template #icon><NIcon :size="20"><EyeOffOutline v-if="showPassword" /><EyeOutline v-else /></NIcon></template>
               </NButton>
             </template>
           </NInput>
@@ -331,6 +354,7 @@ onBeforeUnmount(() => cancelQRCodeFlow())
             <NButton text type="primary" @click="privacyVisible = true">《隐私政策》</NButton>
           </div>
           <NButton
+            class="login-submit-btn"
             attr-type="submit"
             type="primary"
             size="large"
@@ -343,11 +367,11 @@ onBeforeUnmount(() => cancelQRCodeFlow())
         </form>
 
         <div class="login-note primary-note">
-          <NIcon :size="25"><ShieldCheckmarkOutline /></NIcon>
+          <NIcon :size="21"><ShieldCheckmarkOutline /></NIcon>
           <span>本平台仅支持重庆邮电大学，请使用重庆邮电大学统一认证完成本平台登录。</span>
         </div>
         <div class="login-note">
-          <NIcon :size="23"><LayersOutline /></NIcon>
+          <NIcon :size="19"><LayersOutline /></NIcon>
           <span>登录后，可在「我的」中按需绑定学习平台获取作业</span>
         </div>
       </section>
@@ -360,70 +384,176 @@ onBeforeUnmount(() => cancelQRCodeFlow())
 <style scoped>
 .login-page {
   min-height: 100vh;
-  background:
-    radial-gradient(circle at 16% 54%, var(--bg-glow), transparent 26%),
-    var(--bg);
 }
 
 .login-header {
-  height: 68px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 66px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--header-border);
   padding: 0 28px;
   background: var(--header-bg);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 
 .login-brand img {
   display: block;
-  height: 43px;
+  height: 40px;
   width: auto;
+}
+
+.login-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.header-text-link {
+  border: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  background: transparent;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.header-text-link:hover {
+  color: var(--primary-text);
+  background: var(--primary-soft);
 }
 
 .login-main {
   width: min(1180px, calc(100% - 64px));
-  min-height: calc(100vh - 68px);
+  min-height: calc(100vh - 66px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 460px;
+  grid-template-columns: minmax(0, 1.05fr) 446px;
   align-items: center;
-  gap: 84px;
+  gap: 68px;
   margin: 0 auto;
-  padding: 48px 0 64px;
+  padding: 40px 0 56px;
 }
 
 .login-art {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 22px;
+}
+
+.art-copy {
+  max-width: 500px;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--primary-border);
+  border-radius: 999px;
+  color: var(--primary-text);
+  background: var(--primary-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.art-copy h2 {
+  margin: 0 0 12px;
+  color: var(--text-strong);
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.9px;
+}
+
+.art-copy h2 span {
+  background: linear-gradient(135deg, var(--primary), var(--accent-indigo));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.art-copy p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+.art-visual {
   position: relative;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 6px 0;
 }
 
 .art-glow {
   position: absolute;
-  width: 470px;
-  height: 330px;
+  width: 420px;
+  height: 290px;
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--primary) 24%, transparent), transparent 72%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--primary) 26%, transparent), transparent 70%);
+  filter: blur(10px);
 }
 
-.login-art img {
+.art-visual img {
   position: relative;
   z-index: 1;
-  width: min(100%, 540px);
+  width: min(100%, 420px);
   opacity: var(--illustration-opacity);
-  filter: var(--illustration-filter) drop-shadow(0 22px 30px rgba(0, 0, 0, 0.18));
+  filter: var(--illustration-filter) drop-shadow(0 24px 36px rgba(15, 23, 42, 0.14));
+  animation: gentle-float 6s ease-in-out infinite;
+}
+
+@keyframes gentle-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+.hero-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hero-pills span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  background: var(--surface-card);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+.hero-pills span :deep(.n-icon) {
+  color: var(--primary-text);
+  font-size: 15px;
 }
 
 .login-card {
   width: 100%;
   justify-self: center;
-  padding: 42px 38px 34px;
+  padding: 36px 34px 30px;
   border: 1px solid var(--line);
-  border-radius: 22px;
+  border-radius: 24px;
   background: var(--surface-card);
   box-shadow: var(--shadow-raised);
+  backdrop-filter: blur(18px);
 }
 
 .login-card-heading {
@@ -431,28 +561,70 @@ onBeforeUnmount(() => cancelQRCodeFlow())
 }
 
 .login-card h1 {
-  margin: 0 0 9px;
+  margin: 0 0 8px;
   color: var(--text-strong);
-  font-size: 31px;
-  letter-spacing: -0.7px;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
 }
 
 .login-card-heading p {
   margin: 0;
-  color: var(--muted);
-  font-size: 14px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
 }
 
 .login-card form {
   display: grid;
-  gap: 15px;
+  gap: 14px;
 }
 
 .login-method-tabs {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 5px;
-  margin-bottom: 24px;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 22px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-soft);
+}
+
+.method-tab {
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--text-secondary);
+  background: transparent;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.method-tab:hover:not(:disabled) {
+  color: var(--text-strong);
+}
+
+.method-tab.active {
+  color: var(--primary-text);
+  background: var(--surface-card-solid);
+  box-shadow: var(--shadow-xs);
+}
+
+.method-tab:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.login-submit-btn {
+  height: 44px;
+  font-size: 15px;
+  box-shadow: 0 8px 20px -5px rgba(37, 99, 235, 0.45);
 }
 
 .qrcode-login {
@@ -465,14 +637,14 @@ onBeforeUnmount(() => cancelQRCodeFlow())
   width: 100%;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--surface-soft);
 }
 
 .qrcode-password-option p {
-  margin: 6px 0 0 25px;
+  margin: 6px 0 0 24px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.55;
 }
 
@@ -485,12 +657,10 @@ onBeforeUnmount(() => cancelQRCodeFlow())
   justify-content: center;
   overflow: hidden;
   border: 1px solid var(--line-strong);
-  border-radius: 16px;
+  border-radius: 18px;
   color: var(--text-disabled);
-  background:
-    linear-gradient(45deg, var(--surface-soft) 25%, transparent 25%) 0 0 / 18px 18px,
-    linear-gradient(-45deg, var(--surface-soft) 25%, transparent 25%) 0 9px / 18px 18px,
-    var(--surface-subtle);
+  background: var(--surface-subtle);
+  box-shadow: inset 0 0 0 6px var(--surface-card-solid);
 }
 
 .qrcode-stage :deep(.n-qr-code) {
@@ -504,8 +674,8 @@ onBeforeUnmount(() => cancelQRCodeFlow())
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--surface-card) 78%, transparent);
-  backdrop-filter: blur(4px);
+  background: color-mix(in srgb, var(--surface-card) 82%, transparent);
+  backdrop-filter: blur(6px);
 }
 
 .qrcode-status {
@@ -551,7 +721,7 @@ onBeforeUnmount(() => cancelQRCodeFlow())
   gap: 5px;
   color: var(--primary-text);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .qrcode-device-link:hover {
@@ -568,46 +738,51 @@ onBeforeUnmount(() => cancelQRCodeFlow())
   align-items: center;
   gap: 2px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .login-note {
   display: flex;
   align-items: center;
-  gap: 13px;
-  margin-top: 18px;
+  gap: 11px;
+  margin-top: 14px;
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.login-note :deep(.n-icon) {
+  flex: 0 0 auto;
 }
 
 .login-note.primary-note {
-  min-height: 50px;
-  padding: 0 14px;
+  margin-top: 18px;
+  padding: 11px 14px;
   border: 1px solid var(--primary-border);
-  border-radius: 11px;
+  border-radius: 12px;
   color: var(--text-secondary);
   background: var(--primary-soft);
 }
 
 .login-note.primary-note :deep(.n-icon) {
-  color: var(--primary);
+  color: var(--primary-text);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .login-header {
-    height: 62px;
+    height: 60px;
     padding: 0 20px;
   }
 
   .login-brand img {
-    height: 38px;
+    height: 36px;
   }
 
   .login-main {
-    width: min(100% - 32px, 650px);
-    min-height: calc(100vh - 62px);
+    width: min(100% - 32px, 540px);
+    min-height: calc(100vh - 60px);
     grid-template-columns: 1fr;
-    padding: 35px 0 50px;
+    padding: 32px 0 48px;
   }
 
   .login-art {
@@ -615,21 +790,23 @@ onBeforeUnmount(() => cancelQRCodeFlow())
   }
 
   .login-card {
-    padding: 38px 32px 32px;
+    padding: 34px 28px 28px;
   }
 }
 
 @media (max-width: 520px) {
   .login-card {
-    padding: 34px 20px 28px;
+    padding: 28px 20px 24px;
+    border-radius: 20px;
   }
 
   .login-card h1 {
-    font-size: 27px;
+    font-size: 25px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .art-visual img,
   .qrcode-status.is-loading .status-dot,
   .qrcode-status.is-waiting .status-dot {
     animation: none;

@@ -12,44 +12,94 @@ import { useTheme } from './state/theme'
 
 const { isDark } = useTheme()
 
-const lightThemeOverrides: GlobalThemeOverrides = {
+const sharedThemeOverrides: GlobalThemeOverrides = {
   common: {
-    primaryColor: '#0f6af5',
-    primaryColorHover: '#2d7cf6',
-    primaryColorPressed: '#0759d4',
-    primaryColorSuppl: '#0f6af5',
+    borderRadius: '10px',
+    borderRadiusSmall: '8px',
+    fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif',
+    fontWeightStrong: '600',
+  },
+  Button: {
+    borderRadiusSmall: '9px',
+    borderRadiusMedium: '10px',
+    borderRadiusLarge: '12px',
+    fontWeight: '600',
+  },
+  Input: {
+    borderRadius: '11px',
+  },
+  Select: {
+    peers: {
+      InternalSelection: {
+        borderRadius: '11px',
+      },
+      InternalSelectMenu: {
+        borderRadius: '12px',
+      },
+    },
+  },
+  Card: {
+    borderRadius: '20px',
+    titleFontWeight: '700',
+  },
+  Modal: {
+    borderRadius: '20px',
+  },
+  Pagination: {
+    itemBorderRadius: '8px',
+  },
+}
+
+const lightThemeOverrides: GlobalThemeOverrides = {
+  ...sharedThemeOverrides,
+  common: {
+    ...sharedThemeOverrides.common,
+    primaryColor: '#2563eb',
+    primaryColorHover: '#1d4ed8',
+    primaryColorPressed: '#1e40af',
+    primaryColorSuppl: '#3b82f6',
+    infoColor: '#2563eb',
+    successColor: '#059669',
+    warningColor: '#d97706',
+    errorColor: '#dc2626',
+    borderColor: 'rgba(15, 23, 42, 0.12)',
+    cardColor: '#ffffff',
+    modalColor: '#ffffff',
+    popoverColor: '#ffffff',
   },
 }
 
 const darkThemeOverrides: GlobalThemeOverrides = {
+  ...sharedThemeOverrides,
   common: {
-    primaryColor: '#1769e8',
-    primaryColorHover: '#1b70ed',
-    primaryColorPressed: '#0f5ed9',
-    primaryColorSuppl: '#5b9eff',
-    infoColor: '#5b9eff',
-    successColor: '#35d0ba',
-    warningColor: '#ff9f43',
-    errorColor: '#ff667a',
-    bodyColor: '#0b0f14',
-    cardColor: '#111720',
-    modalColor: '#171e29',
-    popoverColor: '#1d2633',
-    tableColor: '#111720',
-    inputColor: '#171e29',
-    actionColor: '#171e29',
-    textColorBase: '#f5f7fa',
-    textColor1: '#f5f7fa',
-    textColor2: '#a7b1c2',
-    textColor3: '#7f8a9b',
-    textColorDisabled: '#5f6875',
-    placeholderColor: '#7f8a9b',
-    placeholderColorDisabled: '#5f6875',
-    borderColor: '#3c4758',
-    dividerColor: 'rgba(255, 255, 255, 0.08)',
-    hoverColor: '#1d2633',
-    tableHeaderColor: '#0e141d',
-    tableColorHover: '#171e29',
+    ...sharedThemeOverrides.common,
+    primaryColor: '#3b82f6',
+    primaryColorHover: '#60a5fa',
+    primaryColorPressed: '#2563eb',
+    primaryColorSuppl: '#60a5fa',
+    infoColor: '#60a5fa',
+    successColor: '#34d399',
+    warningColor: '#fbbf24',
+    errorColor: '#fb7185',
+    bodyColor: '#090d16',
+    cardColor: '#111827',
+    modalColor: '#141c2c',
+    popoverColor: '#172033',
+    tableColor: '#111827',
+    inputColor: '#141c2c',
+    actionColor: '#141c2c',
+    textColorBase: '#f1f5f9',
+    textColor1: '#f8fafc',
+    textColor2: '#94a3b8',
+    textColor3: '#64748b',
+    textColorDisabled: '#475569',
+    placeholderColor: '#64748b',
+    placeholderColorDisabled: '#475569',
+    borderColor: 'rgba(148, 163, 184, 0.2)',
+    dividerColor: 'rgba(148, 163, 184, 0.1)',
+    hoverColor: '#1c273b',
+    tableHeaderColor: '#0d1320',
+    tableColorHover: '#161f30',
   },
 }
 

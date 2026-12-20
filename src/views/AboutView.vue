@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { NButton, NIcon } from 'naive-ui'
 import {
   AlarmOutline,
+  ChevronForwardOutline,
   ClipboardOutline,
   InformationCircleOutline,
   RefreshOutline,
@@ -30,29 +31,41 @@ onMounted(async () => {
 
     <main class="about-main">
       <div class="page-shell">
-        <section class="about-hero">
-          <div>
+        <section class="surface-card about-hero">
+          <div class="about-hero-copy">
+            <span class="about-kicker">ABOUT DDL-WEB</span>
             <h1>关于聚合截止线</h1>
             <h2>让每一个截止时间，都清晰可见</h2>
-            <p>聚合截止线用于整合多个学习平台的作业与截止时间，帮助学生集中查看、及时安排。</p>
+            <p>聚合截止线用于整合多个学习平台的作业与截止时间，帮助学生集中查看、合理安排进度，不再遗漏任何一次提交。</p>
           </div>
-          <img src="/assets/illustrations/deadline-calendar.png" alt="日历与截止时间插画" />
+          <div class="about-hero-visual">
+            <img src="/assets/illustrations/deadline-calendar.png" alt="日历与截止时间插画" />
+          </div>
         </section>
 
         <section class="feature-section">
           <h2 class="section-title">我们能做什么</h2>
           <div class="feature-grid">
             <article class="surface-card feature-card">
-              <span class="icon-circle feature-icon blue"><NIcon :size="30"><ClipboardOutline /></NIcon></span>
-              <div><h3>聚合作业</h3><p>集中展示学在重邮、学习通和雨课堂的作业任务。</p></div>
+              <span class="feature-icon blue"><NIcon :size="26"><ClipboardOutline /></NIcon></span>
+              <div>
+                <h3>聚合作业</h3>
+                <p>集中展示学在重邮、学习通和雨课堂的作业任务，统一视图告别来回切换。</p>
+              </div>
             </article>
             <article class="surface-card feature-card">
-              <span class="icon-circle feature-icon orange"><NIcon :size="30"><AlarmOutline /></NIcon></span>
-              <div><h3>截止提醒</h3><p>按剩余时间清晰标记临期与逾期任务。</p></div>
+              <span class="feature-icon orange"><NIcon :size="26"><AlarmOutline /></NIcon></span>
+              <div>
+                <h3>截止提醒</h3>
+                <p>按剩余时间清晰标记临期与逾期任务，优先聚焦最紧迫的截止事项。</p>
+              </div>
             </article>
             <article class="surface-card feature-card">
-              <span class="icon-circle feature-icon teal"><NIcon :size="30"><RefreshOutline /></NIcon></span>
-              <div><h3>同步扩展</h3><p>支持 QQ机器人提醒、Meet 课程表同步，也可通过 ICS 订阅将作业截止时间加入常用日历。</p></div>
+              <span class="feature-icon teal"><NIcon :size="26"><RefreshOutline /></NIcon></span>
+              <div>
+                <h3>同步扩展</h3>
+                <p>支持 QQ 机器人提醒、Meet 课程表同步，也可通过 ICS 订阅接入常用日历。</p>
+              </div>
             </article>
           </div>
         </section>
@@ -60,15 +73,26 @@ onMounted(async () => {
         <section class="privacy-section">
           <h2 class="section-title">数据与隐私</h2>
           <button type="button" class="surface-card privacy-entry" @click="privacyVisible = true">
-            <span class="privacy-entry-icon"><NIcon :size="27"><ShieldCheckmarkOutline /></NIcon></span>
-            <span><strong>查看隐私政策</strong><small>了解系统处理的信息、使用目的、保存方式和您的控制选项。</small></span>
+            <span class="privacy-entry-icon"><NIcon :size="24"><ShieldCheckmarkOutline /></NIcon></span>
+            <span class="privacy-entry-copy">
+              <strong>查看隐私政策</strong>
+              <small>了解系统处理的信息、使用目的、保存方式和您的控制选项。</small>
+            </span>
+            <NIcon class="privacy-arrow" :size="20"><ChevronForwardOutline /></NIcon>
           </button>
         </section>
 
         <section class="surface-card project-card">
-          <div class="version"><NIcon :size="27"><InformationCircleOutline /></NIcon><strong>网站版本</strong><span>{{ version }}</span></div>
+          <div class="version">
+            <span class="version-icon"><NIcon :size="22"><InformationCircleOutline /></NIcon></span>
+            <div>
+              <strong>网站版本</strong>
+              <span class="version-pill tabular-nums">{{ version }}</span>
+            </div>
+          </div>
           <div class="project-actions">
             <NButton
+              class="feedback-btn"
               tag="a"
               href="https://github.com/marton0710/CQUPTDDL/issues"
               target="_blank"
@@ -89,115 +113,161 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.about-page .surface-card {
-  border-radius: 4px;
-}
-
 .about-main {
-  min-height: calc(100vh - 64px);
-  padding: 0 0 48px;
-  background: transparent;
+  min-height: calc(100vh - 66px);
+  padding: 34px 0 64px;
 }
 
 .about-main .page-shell {
-  width: min(1180px, calc(100% - 48px));
+  width: min(1140px, calc(100% - 48px));
+  display: grid;
+  gap: 28px;
 }
 
 .about-hero {
-  min-height: 290px;
   display: grid;
-  grid-template-columns: 1.08fr 0.92fr;
+  grid-template-columns: 1.15fr 0.85fr;
   align-items: center;
-  gap: 30px;
-  padding: 38px 42px 20px;
+  gap: 32px;
+  padding: 40px 44px;
+  border-radius: 24px;
+  background: var(--hero-gradient);
+}
+
+.about-kicker {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 4px 11px;
+  border: 1px solid var(--primary-border);
+  border-radius: 999px;
+  color: var(--primary-text);
+  background: var(--primary-soft);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
 }
 
 .about-hero h1 {
   margin: 0;
-  font-size: clamp(36px, 4vw, 48px);
-  line-height: 1.2;
-  letter-spacing: -1.2px;
+  color: var(--text-strong);
+  font-size: clamp(32px, 3.6vw, 44px);
+  font-weight: 800;
+  line-height: 1.16;
+  letter-spacing: -1px;
 }
 
 .about-hero h2 {
-  margin: 19px 0 22px;
-  color: var(--primary);
-  font-size: clamp(24px, 2.2vw, 33px);
+  margin: 12px 0 16px;
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 750;
+  background: linear-gradient(135deg, var(--primary), var(--accent-indigo));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .about-hero p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.about-hero-visual {
+  display: flex;
+  justify-content: center;
 }
 
 .about-hero img {
-  width: min(100%, 500px);
-  max-height: 245px;
+  width: min(100%, 380px);
+  max-height: 230px;
   object-fit: contain;
-  justify-self: center;
   opacity: var(--illustration-opacity);
-  filter: var(--illustration-filter);
-}
-
-.feature-section,
-.privacy-section {
-  padding: 0 42px;
+  filter: var(--illustration-filter) drop-shadow(0 18px 28px rgba(15, 23, 42, 0.12));
 }
 
 .feature-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+  gap: 16px;
   margin-top: 14px;
 }
 
 .feature-card {
-  min-height: 124px;
   display: flex;
-  align-items: center;
-  gap: 22px;
-  padding: 22px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px;
+  border-radius: 20px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.feature-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--primary-border);
 }
 
 .feature-icon {
-  width: 62px;
-  height: 62px;
+  width: 50px;
+  height: 50px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
   color: white;
 }
 
-.feature-icon.blue { background: linear-gradient(135deg, #2187fc, #0a58db); }
-.feature-icon.orange { background: linear-gradient(135deg, #ff9a0b, #ff5d00); }
-.feature-icon.teal { background: linear-gradient(135deg, #2ec2b6, #0a9e97); }
+.feature-icon.blue {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  box-shadow: 0 8px 18px -4px rgba(37, 99, 235, 0.4);
+}
+
+.feature-icon.orange {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  box-shadow: 0 8px 18px -4px rgba(234, 88, 12, 0.4);
+}
+
+.feature-icon.teal {
+  background: linear-gradient(135deg, #10b981, #0d9488);
+  box-shadow: 0 8px 18px -4px rgba(13, 148, 136, 0.4);
+}
 
 .feature-card h3 {
-  margin: 0 0 7px;
-  font-size: 20px;
+  margin: 0 0 6px;
+  color: var(--text-strong);
+  font-size: 18px;
+  font-weight: 750;
 }
 
 .feature-card p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.7;
-}
-
-.privacy-section {
-  margin-top: 28px;
 }
 
 .privacy-entry {
   width: 100%;
-  min-height: 90px;
+  min-height: 86px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
   margin-top: 14px;
   padding: 18px 22px;
+  border-radius: 18px;
   color: var(--text-secondary);
   text-align: left;
   cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.privacy-entry:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--primary-border);
 }
 
 .privacy-entry-icon {
@@ -206,101 +276,127 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
-  color: var(--primary);
+  border-radius: 13px;
+  color: var(--primary-text);
   background: var(--primary-soft);
 }
 
-.privacy-entry > span:nth-child(2) {
+.privacy-entry-copy {
   min-width: 0;
   display: grid;
-  gap: 5px;
+  gap: 4px;
 }
 
 .privacy-entry strong {
   color: var(--text-strong);
-  font-size: 15px;
+  font-size: 15.5px;
+  font-weight: 700;
 }
 
 .privacy-entry small {
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.privacy-arrow {
+  color: var(--text-tertiary);
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.privacy-entry:hover .privacy-arrow {
+  color: var(--primary-text);
+  transform: translateX(3px);
+}
+
 .project-card {
-  width: calc(100% - 84px);
-  min-height: 104px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  gap: 18px;
-  margin: 25px auto 0;
+  justify-content: space-between;
+  gap: 20px;
   padding: 22px 26px;
+  border-radius: 20px;
 }
 
 .version {
   display: flex;
   align-items: center;
   gap: 14px;
-  font-size: 16px;
 }
 
-.version span {
-  color: var(--primary);
-  font-weight: 600;
+.version-icon {
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  color: var(--primary-text);
+  background: var(--primary-soft);
 }
 
-.project-actions {
+.version > div {
   display: flex;
-  justify-content: flex-end;
-  gap: 18px;
+  align-items: center;
+  gap: 10px;
+}
+
+.version strong {
+  color: var(--text-strong);
+  font-size: 15px;
+}
+
+.version-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: var(--primary-text);
+  background: var(--primary-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.feedback-btn {
+  box-shadow: 0 6px 18px -4px rgba(37, 99, 235, 0.4);
 }
 
 @media (max-width: 900px) {
+  .about-main {
+    padding: 24px 0 48px;
+  }
+
+  .about-main .page-shell {
+    width: min(100% - 28px, 1140px);
+    gap: 22px;
+  }
+
   .about-hero {
     grid-template-columns: 1fr;
-    padding: 34px 24px 20px;
+    padding: 30px 24px;
     text-align: center;
   }
 
   .about-hero img {
-    max-height: 210px;
-  }
-
-  .feature-section,
-  .privacy-section {
-    padding: 0 24px;
+    max-height: 190px;
   }
 
   .feature-grid {
     grid-template-columns: 1fr;
   }
-
-  .project-card {
-    width: calc(100% - 48px);
-  }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 560px) {
+  .about-main .page-shell {
+    width: calc(100% - 20px);
+  }
+
   .about-hero h1 {
-    font-size: 34px;
+    font-size: 28px;
   }
 
   .about-hero h2 {
-    font-size: 23px;
-  }
-
-  .feature-section,
-  .privacy-section {
-    padding: 0;
-  }
-
-  .feature-card {
-    min-height: 108px;
-    padding: 18px;
+    font-size: 19px;
   }
 
   .privacy-entry {
@@ -313,14 +409,17 @@ onMounted(async () => {
   }
 
   .project-card {
-    width: 100%;
-    grid-template-columns: 1fr;
-    gap: 16px;
+    flex-direction: column;
+    align-items: stretch;
     padding: 20px;
   }
 
-  .version,
+  .version {
+    justify-content: center;
+  }
+
   .project-actions {
+    display: flex;
     justify-content: center;
   }
 }

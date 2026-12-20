@@ -263,7 +263,7 @@ function selectDay(day: CalendarDay) {
   overflow: hidden;
   color: var(--text-strong);
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: 24px;
   background: var(--surface);
   box-shadow: var(--shadow-modal);
 }
@@ -273,14 +273,16 @@ function selectDay(day: CalendarDay) {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 22px 24px 18px;
+  padding: 22px 26px 18px;
   border-bottom: 1px solid var(--line-soft);
   background: var(--focus-card-bg);
 }
 
 .calendar-header h2 {
-  margin: 3px 0 2px;
-  font-size: 25px;
+  margin: 4px 0 0;
+  font-size: 24px;
+  letter-spacing: -0.4px;
+  font-variant-numeric: tabular-nums;
 }
 
 .calendar-kicker {
