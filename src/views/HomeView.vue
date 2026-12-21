@@ -21,8 +21,8 @@ import MainHeader from '../components/MainHeader.vue'
 import HomeworkCalendarModal from '../components/HomeworkCalendarModal.vue'
 import { homeworkApi } from '../api/homework'
 import { getApiErrorMessage } from '../api/client'
-import type { Homework, HomeworkResponse, PlatformName } from '../api/types'
-import { getPlatformMeta, PLATFORM_META } from '../domain/platform'
+import type { Homework, HomeworkResponse } from '../api/types'
+import { getPlatformMeta, PLATFORM_META, PLATFORM_OPTIONS, type PlatformFilter } from '../domain/platform'
 import { useAuthenticationError } from '../composables/useAuthenticationError'
 import { useCurrentTime } from '../composables/useCurrentTime'
 import {
@@ -43,7 +43,7 @@ const message = useMessage()
 const handleAuthenticationError = useAuthenticationError()
 const now = useCurrentTime()
 const taskFilter = ref<TaskFilter>('pending')
-const platformFilter = ref<'all' | PlatformName>('all')
+const platformFilter = ref<PlatformFilter>('all')
 const courseFilter = ref('all')
 const keyword = ref('')
 const page = ref(1)
@@ -53,6 +53,7 @@ const lastRefreshTime = ref<string | null>(null)
 const loading = ref(false)
 const refreshing = ref(false)
 const updatingHomeworkIds = ref(new Set<string>())
+const refreshDisabled = computed(() => loading.value || refreshing.value || updatingHomeworkIds.value.size > 0)
 const calendarVisible = ref(false)
 
 const todayFormatter = new Intl.DateTimeFormat('zh-CN', {
@@ -61,11 +62,6 @@ const todayFormatter = new Intl.DateTimeFormat('zh-CN', {
   weekday: 'long',
 })
 const todayLabel = computed(() => todayFormatter.format(now.value))
-
-const platformSelectOptions = [
-  { label: '全部平台', value: 'all' },
-  ...PLATFORM_META.map((platform) => ({ label: platform.name, value: platform.name })),
-]
 
 const courseSelectOptions = computed(() => [
   { label: '全部课程', value: 'all' },
@@ -209,36 +205,37 @@ async function loadHomeworks() {
   loading.value = true
   try {
     applyHomeworkSnapshot(await homeworkApi.getHomeworks())
+    return true
   } catch (error) {
-    if (await handleAuthenticationError(error)) return
-    message.error(getApiErrorMessage(error, '作业加载失败'))
+    if (!await handleAuthenticationError(error)) {
+      message.error(`作业列表加载失败：${getApiErrorMessage(error, '请稍后重试')}`)
+    }
+    return false
   } finally {
     loading.value = false
   }
 }
 
 async function refreshHomeworks() {
-  if (refreshing.value) return
+  if (refreshDisabled.value) return
+  const platform = platformFilter.value
+  const target = platform === 'all' ? '全部平台' : platform
   refreshing.value = true
   try {
-    const warnings = await homeworkApi.refresh()
-    applyHomeworkSnapshot(await homeworkApi.getHomeworks())
-
-    if (warnings.length) {
-      warnings.forEach((warning) => message.warning(`平台刷新失败：${warning}`))
-    } else {
-      message.success(`作业已刷新，共 ${homeworks.value.length} 条`)
-    }
+    const warnings = await homeworkApi.refresh(platform)
+    warnings.forEach((warning) => message.warning(`平台刷新失败：${warning}`))
+    const loaded = await loadHomeworks()
+    if (loaded && !warnings.length) message.success(`${target}作业已刷新`)
   } catch (error) {
     if (await handleAuthenticationError(error)) return
-    message.error(getApiErrorMessage(error, '作业刷新失败，请稍后重试'))
+    message.error(`${target}作业刷新失败：${getApiErrorMessage(error, '请稍后重试')}`)
   } finally {
     refreshing.value = false
   }
 }
 
 async function changeCompletion(homework: Homework) {
-  if (!homework.id || updatingHomeworkIds.value.has(homework.id)) return
+  if (refreshing.value || !homework.id || updatingHomeworkIds.value.has(homework.id)) return
   const completed = !homework.done
   updatingHomeworkIds.value.add(homework.id)
 
@@ -294,13 +291,13 @@ onMounted(loadHomeworks)
             type="primary"
             size="large"
             :loading="refreshing"
-            :disabled="loading || refreshing"
+            :disabled="refreshDisabled"
             @click="refreshHomeworks"
           >
-            <template #icon><NIcon><RefreshOutline /></NIcon></template>
-            {{ refreshing ? '正在刷新' : '刷新作业' }}
+            <template v-if="platformFilter === 'all'" #icon><NIcon><RefreshOutline /></NIcon></template>
+            {{ refreshing ? '正在刷新' : `刷新${platformFilter === 'all' ? '作业' : platformFilter}` }}
           </NButton>
-          <small class="updated-time tabular-nums">上次更新：{{ formatUpdatedAt(lastRefreshTime) }}</small>
+          <small class="updated-time tabular-nums">全局最近刷新：{{ formatUpdatedAt(lastRefreshTime) }}</small>
         </div>
       </header>
 
@@ -438,7 +435,7 @@ onMounted(loadHomeworks)
               <NSelect
                 v-model:value="platformFilter"
                 class="filter-select platform-filter"
-                :options="platformSelectOptions"
+                :options="PLATFORM_OPTIONS"
                 aria-label="选择平台"
               />
               <NSelect
@@ -520,7 +517,7 @@ onMounted(loadHomeworks)
                       :secondary="homework.done"
                       size="small"
                       :loading="!!homework.id && updatingHomeworkIds.has(homework.id)"
-                      :disabled="!homework.id || updatingHomeworkIds.has(homework.id)"
+                      :disabled="refreshing || !homework.id || updatingHomeworkIds.has(homework.id)"
                       :aria-label="`${homework.done ? '撤销完成' : '标记完成'}：${homework.title}`"
                       @click="changeCompletion(homework)"
                     >
@@ -568,7 +565,7 @@ onMounted(loadHomeworks)
                   :secondary="homework.done"
                   size="small"
                   :loading="!!homework.id && updatingHomeworkIds.has(homework.id)"
-                  :disabled="!homework.id || updatingHomeworkIds.has(homework.id)"
+                  :disabled="refreshing || !homework.id || updatingHomeworkIds.has(homework.id)"
                   :aria-label="`${homework.done ? '撤销完成' : '标记完成'}：${homework.title}`"
                   @click="changeCompletion(homework)"
                 >

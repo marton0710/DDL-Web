@@ -14,12 +14,12 @@ interface PrivacyNoticeHighlight {
   detail: string
 }
 
-export const PRIVACY_NOTICE_UPDATED_AT = '2026年9月22日'
+export const PRIVACY_NOTICE_UPDATED_AT = '2026年12月20日'
 
 export const PRIVACY_NOTICE_HIGHLIGHTS: readonly PrivacyNoticeHighlight[] = [
   {
     title: '会保存登录凭据',
-    detail: '使用密码登录或绑定学习平台时，相关密码会加密后保存在服务端。',
+    detail: '使用密码登录时，服务端会加密保存统一认证密码。绑定学习通时，还会加密保存学习通账号和密码。',
   },
   {
     title: '可选功能由您决定',
@@ -45,7 +45,7 @@ export const PRIVACY_NOTICE_SECTIONS: readonly PrivacyNoticeSection[] = [
       },
       {
         summary: '平台绑定：',
-        detail: '当您主动绑定学习平台时，我们会处理该平台要求的账号、密码或统一认证信息，并保存登录后取得的 Cookie。不同平台需要的信息不同，页面会在绑定前向您说明。',
+        detail: '学在重邮和雨课堂使用当前的重邮统一认证身份，无需另填密码。学习通需要您单独提供学习通账号和密码。为同步作业，我们会保存各平台的登录 Cookie 或会话标识，并缓存雨课堂的课程名称和班级编号。',
       },
       {
         summary: '作业汇总：',
@@ -87,15 +87,15 @@ export const PRIVACY_NOTICE_SECTIONS: readonly PrivacyNoticeSection[] = [
     paragraphs: [
       {
         summary: '凭据与 Cookie：',
-        detail: '登录凭据会尽可能安全地保存。统一认证密码以及需要独立密码认证的平台凭据，会在写入服务端数据库前进行加密；统一认证 Cookie、平台 Cookie 和同步得到的作业数据也会保存在服务端。浏览器中的登录 Cookie 只用于维持当前会话，并会设置为不允许网页脚本直接读取。',
+        detail: '统一认证密码和各学习平台的凭据（包括学习通账号和密码、平台 Cookie 或会话标识）会在写入数据库前加密。服务端还会保存统一认证 Cookie 和同步的作业。浏览器中的登录 Cookie 仅用于维持会话，网页脚本无法直接读取。',
       },
       {
         summary: '请保管好订阅链接：',
-        detail: '拿到 ICS 订阅链接的人无需登录，就能读取其中的作业信息，请不要公开或转发。订阅凭据只在创建时返回，数据库中只保存它的哈希值。链接丢失后无法找回；如果担心链接泄露，可以撤销该订阅，再创建新的链接。',
+        detail: '您可以将 ICS 链接分享给信任的人，每个日历需使用独立的订阅链接。持有链接的人无需登录，即可更改平台范围并查看其他平台的作业。订阅凭据仅在创建时返回一次，数据库只保存其哈希值，无法还原链接。若链接丢失或泄露，请撤销原订阅并重新创建。',
       },
       {
         summary: '使用密码登录前请注意：',
-        detail: '如果您选择密码登录，我们将会保存您的统一认证平台密码和各作业平台的密码。我们会尽可能安全地保存这些密码。请预先将这些平台的密码更改为您的非常用密码，并确保不要与其他重要账户共用；如果介意，请勿使用密码登录。',
+        detail: '如果不希望保存统一认证密码，请使用扫码登录，并勾选清除已保存的统一认证密码。该选项不会清除学习通密码。如需移除学习通凭据，请在“我的”页面解绑学习通。',
         tone: 'warning',
       },
       {
