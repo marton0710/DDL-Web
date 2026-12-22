@@ -1,8 +1,8 @@
-import { Check, ChevronLeft, ChevronRight, LoaderCircle, Undo2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CardContent, CardFooter } from '@/components/ui/card'
-import { Deadline, Remaining, TaskTitle } from './TaskDetails'
+import { Deadline, Remaining, TaskCompletionButton, TaskTitle, type TaskActions } from './TaskDetails'
 import type { Task } from '@/domain/homework'
 
 const pageSize = 10
@@ -12,13 +12,11 @@ interface TaskListProps {
   now: number
   page: number
   onPageChange: (value: number) => void
-  busy: boolean
-  updating: string[]
-  onToggle: (task: Task) => void
+  actions: TaskActions
   onReset: () => void
 }
 
-export function TaskList({ tasks, now, page, onPageChange, busy, updating, onToggle, onReset }: TaskListProps) {
+export function TaskList({ tasks, now, page, onPageChange, actions, onReset }: TaskListProps) {
   if (!tasks.length) {
     return (
       <CardContent className="flex flex-col items-center gap-3 py-8">
@@ -36,39 +34,25 @@ export function TaskList({ tasks, now, page, onPageChange, busy, updating, onTog
   return (
     <>
       <CardContent className="divide-y p-0">
-        {tasks.slice(start, start + pageSize).map((task) => {
-          const saving = !!task.id && updating.includes(task.id)
-          return (
-            <article
-              key={task.key}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4 sm:grid-cols-[minmax(0,1fr)_9rem_5.5rem] sm:gap-x-4"
-            >
-              <div className="min-w-0">
-                <TaskTitle task={task} />
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <Badge variant="secondary">{task.platform}</Badge>
-                  <span className="text-xs wrap-anywhere text-muted-foreground">{task.course_name || '未分类课程'}</span>
-                </div>
+        {tasks.slice(start, start + pageSize).map((task) => (
+          <article
+            key={task.key}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4 sm:grid-cols-[minmax(0,1fr)_9rem_5.5rem] sm:gap-x-4"
+          >
+            <div className="min-w-0">
+              <TaskTitle task={task} />
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <Badge variant="secondary">{task.platform}</Badge>
+                <span className="text-xs wrap-anywhere text-muted-foreground">{task.course_name || '未分类课程'}</span>
               </div>
-              <div className="col-span-2 row-start-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:col-span-1 sm:row-start-auto sm:flex-col sm:items-end">
-                <Deadline task={task} />
-                <Remaining task={task} now={now} />
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="col-start-2 row-start-1 justify-self-end sm:col-start-3"
-                aria-label={`${task.done ? '撤销完成' : '标记完成'}：${task.title}`}
-                aria-busy={saving}
-                disabled={busy || !task.id || saving}
-                onClick={() => onToggle(task)}
-              >
-                {saving ? <LoaderCircle className="animate-spin" /> : task.done ? <Undo2 /> : <Check />}
-                {task.done ? '撤销完成' : '完成'}
-              </Button>
-            </article>
-          )
-        })}
+            </div>
+            <div className="col-span-2 row-start-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:col-span-1 sm:row-start-auto sm:flex-col sm:items-end">
+              <Deadline task={task} />
+              <Remaining task={task} now={now} />
+            </div>
+            <TaskCompletionButton task={task} actions={actions} className="col-start-2 row-start-1 justify-self-end sm:col-start-3" />
+          </article>
+        ))}
       </CardContent>
       <CardFooter className="flex-wrap justify-between gap-2 py-3">
         <span className="text-xs text-muted-foreground tabular-nums">第 {current} / {totalPages} 页 · 共 {tasks.length} 项</span>

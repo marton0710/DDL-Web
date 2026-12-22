@@ -10,6 +10,7 @@ const homework = {
   id: 'test', title: '二叉树遍历', course_name: '数据结构', platform: '学习通',
   deadline: '2026-12-22T20:00:00+08:00', done: false, url: null,
 }
+const nextHomework = { ...homework, id: 'next', title: '图的遍历', platform: '雨课堂', deadline: '2026-12-23T20:00:00+08:00' }
 
 test.beforeEach(async ({ page }) => {
   // 所有账号操作和外部服务都留在模拟环境内，未声明的接口禁止透传。
@@ -17,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: user }))
   await page.route('**/api/platform/*/valid_cookie', (route) => route.fulfill({ json: null }))
   await page.route('**/api/homework', (route) => route.fulfill({
-    json: { count: 1, homeworks: [homework], last_refresh_time: null },
+    json: { count: 2, homeworks: [nextHomework, homework], last_refresh_time: null },
   }))
 })
 
@@ -92,7 +93,7 @@ test('系统主题变化时同步切换关于页标志，版本服务不可用�
   await expect(page.getByRole('heading', { name: '作业总览' })).toBeVisible()
 })
 
-test('作业的状态、月历和按平台刷新保持同步', async ({ page }) => {
+test('优先关注完成后切换到下一项，列表、月历和按平台刷新保持同步', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-22T12:00:00+08:00'))
   await page.route('**/api/homework/test/complete', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/homework/refresh*', (route) => route.fulfill({ json: ['部分课程同步失败'] }))
@@ -103,7 +104,9 @@ test('作业的状态、月历和按平台刷新保持同步', async ({ page }) 
   await page.getByRole('button', { name: '刷新学习通' }).click()
   expect(new URL((await request).url()).searchParams.get('platform')).toBe('学习通')
   await expect(page.getByText('平台刷新失败：部分课程同步失败')).toBeVisible()
-  await page.getByRole('button', { name: '标记完成：二叉树遍历' }).click()
+  const priority = page.getByRole('region', { name: '优先关注' })
+  await priority.getByRole('button', { name: '标记完成：二叉树遍历' }).click()
+  await expect(priority.getByText(nextHomework.title)).toBeVisible()
   await expect(page.getByRole('article')).toHaveCount(0)
   await page.getByRole('tab', { name: /已完成/ }).click()
   await expect(page.getByRole('article')).toHaveCount(1)
@@ -119,6 +122,7 @@ test('作业的状态、月历和按平台刷新保持同步', async ({ page }) 
   await calendar.getByRole('button', { name: '关闭' }).click()
   await expect(shortcut).toBeFocused()
   await page.getByRole('button', { name: '撤销完成：二叉树遍历' }).click()
+  await expect(priority.getByText(homework.title)).toBeVisible()
   await expect(page.getByRole('article')).toHaveCount(0)
 })
 

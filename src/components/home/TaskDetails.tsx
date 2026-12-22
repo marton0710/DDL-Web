@@ -1,7 +1,36 @@
-import { ExternalLink } from 'lucide-react'
+import { Check, ExternalLink, LoaderCircle, Undo2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { formatDeadlineDate, formatRemaining, formatTimelineTime } from '@/utils/homework'
 import type { Task } from '@/domain/homework'
+
+export interface TaskActions {
+  busy: boolean
+  updating: string[]
+  onToggle: (task: Task) => void
+}
+
+export function TaskCompletionButton({ task, actions, className }: {
+  task: Task
+  actions: TaskActions
+  className?: string
+}) {
+  const saving = !!task.id && actions.updating.includes(task.id)
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className={className}
+      aria-label={`${task.done ? '撤销完成' : '标记完成'}：${task.title}`}
+      aria-busy={saving}
+      disabled={actions.busy || !task.id || saving}
+      onClick={() => actions.onToggle(task)}
+    >
+      {saving ? <LoaderCircle className="animate-spin" /> : task.done ? <Undo2 /> : <Check />}
+      {task.done ? '撤销完成' : '完成'}
+    </Button>
+  )
+}
 
 export function TaskTitle({ task, compact }: { task: Task; compact?: boolean }) {
   const title = (

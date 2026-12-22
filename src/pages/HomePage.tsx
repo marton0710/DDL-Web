@@ -39,6 +39,7 @@ export default function HomePage() {
   const { platform, course, status, keyword } = filters
   const busy = loading || refreshing
   const refreshDisabled = busy || updating.length > 0
+  const taskActions = { busy, updating, onToggle: toggleTask }
 
   function updateFilters(changes: Partial<Filters>) {
     setFilters((current) => ({ ...current, ...changes }))
@@ -147,7 +148,7 @@ export default function HomePage() {
       )}
       {snapshot && (
         <div className={cn('grid items-start gap-4', hasTasks && 'lg:grid-cols-[minmax(0,1fr)_16rem]')}>
-          <PriorityHomework task={overview.priority} now={now} />
+          <PriorityHomework task={overview.priority} now={now} actions={taskActions} />
           <Tabs
             value={status}
             onValueChange={(value) => updateFilters({ status: value as Filters['status'] })}
@@ -197,9 +198,7 @@ export default function HomePage() {
                     now={now}
                     page={page}
                     onPageChange={setPage}
-                    busy={busy}
-                    updating={updating}
-                    onToggle={toggleTask}
+                    actions={taskActions}
                     onReset={() => updateFilters(allTasks)}
                   />
                 ) : (
