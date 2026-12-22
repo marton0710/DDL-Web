@@ -3,8 +3,8 @@ import type { HomeworkResponse } from './types'
 import { getPlatformQuery, type PlatformFilter } from '../domain/platform'
 
 export const homeworkApi = {
-  getHomeworks() {
-    return apiRequest<HomeworkResponse>('/api/homework')
+  getHomeworks(signal?: AbortSignal) {
+    return apiRequest<HomeworkResponse>('/api/homework', { signal })
   },
 
   refresh(platform: PlatformFilter = 'all') {
