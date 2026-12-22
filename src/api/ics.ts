@@ -3,8 +3,8 @@ import type { IcsSubscription, IcsSubscriptionCreated } from './types'
 import { getPlatformQuery, type PlatformFilter } from '../domain/platform'
 
 export const icsApi = {
-  list() {
-    return apiRequest<IcsSubscription[]>('/api/ics/subscription')
+  list(signal?: AbortSignal) {
+    return apiRequest<IcsSubscription[]>('/api/ics/subscription', { signal })
   },
 
   create() {

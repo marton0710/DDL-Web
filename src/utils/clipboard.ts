@@ -12,7 +12,7 @@ export async function copyText(value: string): Promise<boolean> {
   const input = document.createElement('textarea')
   input.value = value
   input.readOnly = true
-  input.style.cssText = 'position:fixed;opacity:0;pointer-events:none;'
+  input.className = 'pointer-events-none fixed opacity-0'
   // 放在当前弹窗内，避免焦点锁定打断复制。
   const container = previousFocus?.closest('[role="dialog"]') ?? document.body
   container.append(input)
