@@ -1,0 +1,86 @@
+name: 前端测试与发布
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: 测试与构建
+    if: github.event_name == 'pull_request' || github.event.deleted == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 配置 Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: 按锁文件安装依赖
+        run: npm ci --replace-registry-host=always --no-audit --no-fund
+
+      - name: 单元测试
+        run: npm test
+
+      - name: 安装 Chromium 和系统依赖
+        run: npx playwright install --with-deps chromium
+
+      # test:e2e 先运行 tsc 和 Vite，再用同一份 dist 启动预览。
+      - name: 类型检查、生产构建与浏览器测试
+        run: npm run test:e2e
+
+      - name: 打包已通过测试的构建产物
+        if: github.ref_type == 'tag'
+        working-directory: dist
+        run: |
+          test -s index.html
+          zip -qr ../dist.zip .
+
+      - name: 上传 dist.zip
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist.zip
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  release:
+    name: 发布到 GitHub Releases
+    needs: test
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: 下载本次构建的压缩包
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist.zip
+          skip-decompress: true
+
+      - name: 按推送的标签发布 dist.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          unzip -tq dist.zip
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist.zip \
+              --verify-tag \
+              --title "DDL-Web · $GITHUB_REF_NAME" \
+              --notes "构建提交 $GITHUB_SHA。压缩包根目录包含 index.html 和静态资源。"
+          fi
