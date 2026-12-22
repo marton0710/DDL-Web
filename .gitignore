@@ -8,6 +8,8 @@ dist-ssr/
 
 # Test and coverage output
 coverage/
+playwright-report/
+test-results/
 .nyc_output/
 
 # TypeScript incremental build cache
