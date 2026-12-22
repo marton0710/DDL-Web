@@ -36,7 +36,8 @@ test('登录前须确认隐私政策，密码保留空格，主题跨页面保�
   const login = page.getByRole('button', { name: '登录', exact: true })
   await expect(login).toBeDisabled()
   await page.getByRole('tab', { name: '扫码登录' }).click()
-  await expect(page.getByText('请先阅读并确认隐私说明')).toBeVisible()
+  await expect(page.getByText('请先阅读并确认隐私政策')).toBeVisible()
+  await expect(page.getByRole('button', { name: '隐私政策', exact: true })).toBeVisible()
   await page.getByText('《隐私政策》').click()
   await page.getByRole('button', { name: '我知道了' }).click()
   await page.getByRole('button', { name: '切换主题' }).click()
@@ -77,7 +78,7 @@ test('扫码轮询读取最新清除密码选项，过期后允许重新获取',
   expect(checks).toEqual([false, true, true])
 })
 
-test('系统主题变化时同步切换关于页标志，版本服务不可用时仍能查看隐私说明', async ({ page }) => {
+test('系统主题变化时同步切换关于页标志，版本服务不可用时仍能查看隐私政策', async ({ page }) => {
   await page.route('**/api/version', (route) => route.fulfill({ status: 503 }))
   await page.goto('/about')
   await expect(page.getByText('暂时无法获取')).toBeVisible()
@@ -87,7 +88,7 @@ test('系统主题变化时同步切换关于页标志，版本服务不可用�
   await expect(logo).toHaveAttribute('src', '/assets/brand/logo-lockup-header.png')
   await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', '/assets/brand/logo-mark.png')
   await page.getByRole('button', { name: '查看隐私政策' }).click()
-  await expect(page.getByRole('dialog', { name: '隐私说明' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '隐私政策' })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: '聚合截止线首页' }).click()
   await expect(page.getByRole('heading', { name: '作业总览' })).toBeVisible()

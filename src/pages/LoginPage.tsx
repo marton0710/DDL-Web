@@ -15,7 +15,10 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { PRIVACY_NOTICE_TITLE } from '@/content/privacyNotice'
 import { useSession } from '@/hooks/useSession'
+
+const privacyPrompt = `请先阅读并确认${PRIVACY_NOTICE_TITLE}`
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -82,7 +85,7 @@ export default function LoginPage() {
     <main className="relative flex min-h-svh items-center justify-center bg-muted/30 px-4 py-16">
       <div className="absolute top-4 right-4 flex items-center gap-2">
         <PrivacyNoticeDialog>
-          <Button variant="ghost" size="sm">隐私说明</Button>
+          <Button variant="ghost" size="sm">{PRIVACY_NOTICE_TITLE}</Button>
         </PrivacyNoticeDialog>
         <ThemeToggle />
       </div>
@@ -97,7 +100,7 @@ export default function LoginPage() {
           <Tabs value={method} onValueChange={selectMethod} className="gap-4" activationMode="manual">
             <TabsList aria-label="登录方式" className="w-full">
               <TabsTrigger value="password"><LockKeyhole />密码登录</TabsTrigger>
-              <TabsTrigger value="qrcode" disabled={busy} title={privacyAccepted ? undefined : '请先确认隐私政策'}>
+              <TabsTrigger value="qrcode" disabled={busy} title={privacyAccepted ? undefined : privacyPrompt}>
                 <QrCode />
                 扫码登录
               </TabsTrigger>
@@ -129,7 +132,7 @@ export default function LoginPage() {
                 <div className="flex flex-wrap items-center">
                   <Checkbox
                     id="privacy"
-                    aria-label="我已知晓隐私政策"
+                    aria-label={`我已知晓${PRIVACY_NOTICE_TITLE}`}
                     aria-invalid={privacy === 'required'}
                     checked={privacyAccepted}
                     disabled={submitting}
@@ -137,10 +140,10 @@ export default function LoginPage() {
                   />
                   <Label htmlFor="privacy" className="py-1 pl-2">我已知晓</Label>
                   <PrivacyNoticeDialog>
-                    <Button type="button" variant="link" className="min-h-0 px-0 underline">《隐私政策》</Button>
+                    <Button type="button" variant="link" className="min-h-0 px-0 underline">《{PRIVACY_NOTICE_TITLE}》</Button>
                   </PrivacyNoticeDialog>
                   {privacy === 'required' && (
-                    <p role="alert" className="mt-1 w-full text-xs text-destructive">请先阅读并确认隐私说明</p>
+                    <p role="alert" className="mt-1 w-full text-xs text-destructive">{privacyPrompt}</p>
                   )}
                 </div>
                 <Button type="submit" disabled={busy || !privacyAccepted} aria-busy={busy}>

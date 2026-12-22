@@ -14,6 +14,7 @@ import {
 import {
   PRIVACY_NOTICE_HIGHLIGHTS,
   PRIVACY_NOTICE_SECTIONS,
+  PRIVACY_NOTICE_TITLE,
   PRIVACY_NOTICE_UPDATED_AT,
 } from '@/content/privacyNotice'
 
@@ -25,7 +26,7 @@ export function PrivacyNoticeDialog({ children }: { children: ReactElement }) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShieldCheck className="size-5" />
-            隐私说明
+            {PRIVACY_NOTICE_TITLE}
           </DialogTitle>
           <DialogDescription>最后更新于 {PRIVACY_NOTICE_UPDATED_AT}</DialogDescription>
         </DialogHeader>
@@ -34,7 +35,7 @@ export function PrivacyNoticeDialog({ children }: { children: ReactElement }) {
             使用聚合截止线前，请了解我们会处理哪些信息、为什么需要这些信息，以及您可以怎样管理它们。
             请特别留意<strong>密码保存相关内容</strong>，再决定是否继续使用。
           </p>
-          <ul aria-label="隐私说明重点" className="grid gap-2 sm:grid-cols-2">
+          <ul aria-label={`${PRIVACY_NOTICE_TITLE}重点`} className="grid gap-2 sm:grid-cols-2">
             {PRIVACY_NOTICE_HIGHLIGHTS.map(({ title, detail }) => (
               <li key={title} className="rounded-lg bg-muted/60 p-3">
                 <strong className="font-medium">{title}</strong>

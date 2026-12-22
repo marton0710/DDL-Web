@@ -14,6 +14,7 @@ interface PrivacyNoticeHighlight {
   detail: string
 }
 
+export const PRIVACY_NOTICE_TITLE = '隐私政策'
 export const PRIVACY_NOTICE_UPDATED_AT = '2026年12月20日'
 
 export const PRIVACY_NOTICE_HIGHLIGHTS: readonly PrivacyNoticeHighlight[] = [

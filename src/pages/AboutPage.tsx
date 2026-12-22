@@ -5,6 +5,7 @@ import { PrivacyNoticeDialog } from '@/components/PrivacyNoticeDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { PRIVACY_NOTICE_TITLE } from '@/content/privacyNotice'
 
 const features = [
   { icon: ClipboardList, title: '聚合作业', detail: '集中查看学在重邮、学习通和雨课堂的作业，按平台、课程和完成状态筛选。' },
@@ -52,7 +53,7 @@ export default function AboutPage() {
           </CardHeader>
           <CardContent className="mt-auto">
             <PrivacyNoticeDialog>
-              <Button variant="outline"><ShieldCheck />查看隐私政策</Button>
+              <Button variant="outline"><ShieldCheck />查看{PRIVACY_NOTICE_TITLE}</Button>
             </PrivacyNoticeDialog>
           </CardContent>
         </Card>
