@@ -6,7 +6,7 @@ import { getApiErrorMessage } from '@/api/client'
 import { homeworkApi } from '@/api/homework'
 import type { HomeworkResponse } from '@/api/types'
 import { HomeworkCalendar } from '@/components/home/HomeworkCalendar'
-import { HomeworkSummary } from '@/components/home/HomeworkSummary'
+import { HomeworkSummary, PriorityHomework } from '@/components/home/HomeworkSummary'
 import { TaskList } from '@/components/home/TaskList'
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -147,6 +147,7 @@ export default function HomePage() {
       )}
       {snapshot && (
         <div className={cn('grid items-start gap-4', hasTasks && 'lg:grid-cols-[minmax(0,1fr)_16rem]')}>
+          <PriorityHomework task={overview.priority} now={now} />
           <Tabs
             value={status}
             onValueChange={(value) => updateFilters({ status: value as Filters['status'] })}

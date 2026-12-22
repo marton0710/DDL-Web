@@ -1,4 +1,4 @@
-import { CalendarDays } from 'lucide-react'
+import { AlarmClock, CalendarDays } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { formatTimelineDate, formatTimelineTime } from '@/utils/homework'
 import { HomeworkCalendar } from './HomeworkCalendar'
 import { Deadline, Remaining, TaskTitle } from './TaskDetails'
-import type { Overview } from '@/domain/homework'
+import type { Overview, Task } from '@/domain/homework'
 
 const progressClass = 'w-full appearance-none overflow-hidden rounded-full bg-muted [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-current [&::-moz-progress-bar]:bg-current'
 
@@ -16,8 +16,39 @@ interface SummaryProps {
   now: number
 }
 
+export function PriorityHomework({ task, now }: { task: Task | undefined; now: number }) {
+  const soon = task?.state === 'soon'
+
+  return (
+    <Card role="region" aria-labelledby="priority-heading" className="col-span-full min-w-0">
+      <CardContent className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-4">
+        <h2 id="priority-heading" className={cn('flex items-center gap-2 font-medium', soon && 'text-amber-700 dark:text-amber-400')}>
+          <AlarmClock aria-hidden className="size-4" />
+          优先关注
+        </h2>
+        {task ? (
+          <>
+            <div className="col-span-full min-w-0 space-y-1 sm:col-span-1 sm:border-l sm:pl-4">
+              <div className="text-base"><TaskTitle task={task} compact /></div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span className="truncate">{task.course_name || '未分类课程'}</span>
+                <Deadline task={task} />
+              </div>
+            </div>
+            <Badge variant="secondary" className={cn('col-start-2 row-start-1 h-auto py-1 sm:col-start-3', soon && 'bg-amber-500/10')}>
+              <Remaining task={task} now={now} />
+            </Badge>
+          </>
+        ) : (
+          <p className="text-muted-foreground">暂无待截止作业</p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export function HomeworkSummary({ overview, now }: SummaryProps) {
-  const { counts, platformCounts, priority, timeline } = overview
+  const { counts, platformCounts, timeline } = overview
   const completion = Math.round(counts.done * 100 / counts.all)
 
   return (
@@ -31,22 +62,10 @@ export function HomeworkSummary({ overview, now }: SummaryProps) {
             </HomeworkCalendar>
           </CardAction>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {!timeline.length && <p className="text-sm text-muted-foreground">本周暂无待截止作业</p>}
-          {priority && (
-            <div className="flex flex-col items-start gap-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">优先关注</Badge>
-                <Remaining task={priority} now={now} />
-              </div>
-              <TaskTitle task={priority} compact />
-              <p className="w-full truncate text-xs text-muted-foreground">{priority.course_name || priority.platform}</p>
-              <Deadline task={priority} />
-            </div>
-          )}
-          {timeline.length > 1 && (
+        <CardContent>
+          {timeline.length ? (
             <ol className="space-y-3 border-l pl-3">
-              {timeline.slice(1).map((task) => (
+              {timeline.map((task) => (
                 <li key={task.key} className="relative flex flex-col gap-1">
                   <span className="absolute top-1 -left-4 size-2 rounded-full bg-muted-foreground" />
                   <time className="text-xs text-muted-foreground tabular-nums">
@@ -57,6 +76,8 @@ export function HomeworkSummary({ overview, now }: SummaryProps) {
                 </li>
               ))}
             </ol>
+          ) : (
+            <p className="text-muted-foreground">本周暂无待截止作业</p>
           )}
         </CardContent>
       </Card>
