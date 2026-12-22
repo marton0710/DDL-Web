@@ -6,15 +6,14 @@
     <meta name="description" content="聚合多个学习平台的作业与截止时间，让每一个截止时间都清晰可见。" />
     <link rel="icon" type="image/png" href="/assets/brand/logo-mark.png" />
     <script>
+      let dark = matchMedia('(prefers-color-scheme: dark)').matches
       try {
         const savedTheme = localStorage.getItem('ddl-theme-preference')
-        const theme = savedTheme === 'light' || savedTheme === 'dark'
-          ? savedTheme
-          : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-        document.documentElement.classList.toggle('dark', theme === 'dark')
+        if (savedTheme === 'light' || savedTheme === 'dark') dark = savedTheme === 'dark'
       } catch {
-        document.documentElement.classList.toggle('dark', matchMedia('(prefers-color-scheme: dark)').matches)
+        // 浏览器禁用存储时跟随系统主题。
       }
+      document.documentElement.classList.toggle('dark', dark)
     </script>
     <title>聚合截止线</title>
   </head>

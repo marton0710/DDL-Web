@@ -5,6 +5,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/componen
 import { PLATFORM_META } from '@/domain/platform'
 import { cn } from '@/lib/utils'
 import { formatTimelineDate, formatTimelineTime } from '@/utils/homework'
+import { HomeworkCalendar } from './HomeworkCalendar'
 import { Deadline, Remaining, TaskTitle } from './TaskDetails'
 import type { Overview } from '@/domain/homework'
 
@@ -13,10 +14,9 @@ const progressClass = 'w-full appearance-none overflow-hidden rounded-full bg-mu
 interface SummaryProps {
   overview: Overview
   now: number
-  openCalendar: () => void
 }
 
-export function HomeworkSummary({ overview, now, openCalendar }: SummaryProps) {
+export function HomeworkSummary({ overview, now }: SummaryProps) {
   const { counts, platformCounts, priority, timeline } = overview
   const completion = Math.round(counts.done * 100 / counts.all)
 
@@ -26,9 +26,9 @@ export function HomeworkSummary({ overview, now, openCalendar }: SummaryProps) {
         <CardHeader className="items-center">
           <CardTitle>本周时间线</CardTitle>
           <CardAction>
-            <Button variant="ghost" size="icon-xs" aria-label="查看完整日历" onClick={openCalendar}>
-              <CalendarDays />
-            </Button>
+            <HomeworkCalendar tasks={overview.tasks} now={now}>
+              <Button variant="ghost" size="icon-xs" aria-label="查看完整日历"><CalendarDays /></Button>
+            </HomeworkCalendar>
           </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

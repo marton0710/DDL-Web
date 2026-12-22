@@ -32,7 +32,6 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [updating, setUpdating] = useState<string[]>([])
-  const [calendarOpen, setCalendarOpen] = useState(false)
   const [filters, setFilters] = useState<Filters>({ ...allTasks, status: 'pending' })
   const [page, setPage] = useState(1)
   const overview = useMemo(() => getOverview(snapshot?.homeworks ?? [], now), [snapshot, now])
@@ -124,9 +123,9 @@ export default function HomePage() {
         </div>
         {snapshot && (
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-            <Button variant="outline" onClick={() => setCalendarOpen(true)}>
-              <CalendarDays /> 日历视图
-            </Button>
+            <HomeworkCalendar tasks={overview.tasks} now={now}>
+              <Button variant="outline"><CalendarDays />日历视图</Button>
+            </HomeworkCalendar>
             <Button disabled={refreshDisabled} aria-busy={refreshing} onClick={refresh}>
               <RefreshCw className={cn(refreshing && 'animate-spin')} />
               {refreshing ? '正在刷新' : `刷新${platform === 'all' ? '作业' : platform}`}
@@ -212,12 +211,9 @@ export default function HomePage() {
               </Card>
             </TabsContent>
           </Tabs>
-          {hasTasks && (
-            <HomeworkSummary overview={overview} now={now} openCalendar={() => setCalendarOpen(true)} />
-          )}
+          {hasTasks && <HomeworkSummary overview={overview} now={now} />}
         </div>
       )}
-      {calendarOpen && <HomeworkCalendar tasks={overview.tasks} now={now} onOpenChange={setCalendarOpen} />}
     </div>
   )
 }
