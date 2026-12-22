@@ -22,11 +22,6 @@ import { cn } from '@/lib/utils'
 import { formatUpdatedAt } from '@/utils/homework'
 
 const allTasks: Filters = { status: 'all', platform: 'all', course: 'all', keyword: '' }
-const filterMenuProps = {
-  position: 'popper',
-  align: 'start',
-  className: 'w-(--radix-select-trigger-width) min-w-0',
-} as const
 const dateLabel = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' })
 
 export default function HomePage() {
@@ -183,16 +178,20 @@ export default function HomePage() {
                   </div>
                   <Select value={platform} onValueChange={(value) => updateFilters({ platform: value as PlatformFilter })}>
                     <SelectTrigger aria-label="选择平台" className="w-full min-w-0"><SelectValue /></SelectTrigger>
-                    <SelectContent {...filterMenuProps}>
+                    <SelectContent position="popper" align="start" className="w-(--radix-select-trigger-width) min-w-0">
                       {PLATFORM_OPTIONS.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <Select value={course} onValueChange={(value) => updateFilters({ course: value })}>
                     <SelectTrigger aria-label="选择课程" className="w-full min-w-0"><SelectValue /></SelectTrigger>
-                    <SelectContent {...filterMenuProps}>
+                    <SelectContent
+                      position="popper"
+                      align="end"
+                      className="w-max min-w-(--radix-select-trigger-width) max-w-(--radix-select-content-available-width)"
+                    >
                       <SelectItem value="all">全部课程</SelectItem>
                       {overview.courses.map((name) => (
-                        <SelectItem key={name} value={name} className="wrap-anywhere">{name}</SelectItem>
+                        <SelectItem key={name} value={name} className="wrap-anywhere whitespace-normal">{name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
