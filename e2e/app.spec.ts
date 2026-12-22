@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import type { IcsSubscription } from '../src/api/types'
 
 const user = {
   name: '测试用户',
@@ -162,12 +163,15 @@ test('ICS 批量创建保留成功项，重试只发送失败项，关闭后无�
     document.execCommand = () => false
   })
   let attempts = 0
-  const entries: { id: string, created_at: string, fetch_count: number, last_fetched_at: null }[] = []
+  const entries: IcsSubscription[] = []
   await page.route('**/api/ics/subscription', (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ json: entries })
     attempts++
     if (attempts === 2) return route.fulfill({ status: 422, json: { detail: '暂不可用' } })
-    const item = { id: 'item-' + attempts, created_at: new Date().toISOString(), fetch_count: 0, last_fetched_at: null }
+    const item = {
+      id: 'item-' + attempts, created_at: new Date().toISOString(),
+      fetch_count: 0, last_fetched_at: '1970-01-01T08:00:00+08:00',
+    }
     entries.push(item)
     return route.fulfill({ json: { ...item, token: 'demo-' + attempts } })
   })
@@ -177,12 +181,16 @@ test('ICS 批量创建保留成功项，重试只发送失败项，关闭后无�
   await page.getByRole('checkbox', { name: '雨课堂' }).uncheck()
   await page.getByRole('button', { name: '创建 2 条链接' }).click()
   await expect(page.getByRole('tab', { name: '我的订阅（1）' })).toBeEnabled()
+  await expect(page.getByText(/尚未拉取$/)).toBeVisible()
   await page.getByRole('tab', { name: '新建订阅' }).click()
   await expect(page.getByRole('checkbox', { name: '学习通' })).toBeChecked()
   await expect(page.getByRole('checkbox', { name: '学在重邮' })).not.toBeChecked()
   await page.getByRole('button', { name: '创建并复制链接' }).click()
   await expect(page.getByLabel('订阅链接', { exact: true })).toHaveValue(new RegExp(`/demo-3.ics[?]platform=${encodeURIComponent('学习通')}$`))
+  entries[0].fetch_count = 1
+  entries[0].last_fetched_at = new Date().toISOString()
   await page.getByRole('button', { name: '刷新统计' }).click()
+  await expect(page.getByText(/拉取 1 次 · 最近/)).toBeVisible()
   await expect(page.getByRole('button', { name: /复制.*订阅链接/ })).toHaveCount(2)
   await page.getByRole('button', { name: '撤销 订阅 #item-1' }).click()
   await page.keyboard.press('Escape')

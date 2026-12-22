@@ -31,6 +31,13 @@ type Status = 'loading' | 'ready' | 'error' | 'creating' | 'revoking'
 const platforms = PLATFORM_META.map(({ name }) => name)
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' })
 
+function formatFetchStatus(count: number, lastFetchedAt: string | null) {
+  if (!count) return '尚未拉取'
+  const summary = `拉取 ${count} 次`
+  const timestamp = lastFetchedAt ? Date.parse(lastFetchedAt) : 0
+  return timestamp > 0 ? `${summary} · 最近 ${dateFormat.format(timestamp)}` : summary
+}
+
 export function IcsSubscriptionDialog(props: SubscriptionProps) {
   const [open, setOpen] = useState(false)
   return (
@@ -234,8 +241,7 @@ function SubscriptionPanel({ count, unboundPlatforms, onCountChange }: Subscript
                         <Input aria-label="订阅链接" value={link.url} readOnly autoFocus onFocus={(event) => event.target.select()} />
                       )}
                       <p className="text-xs text-muted-foreground">
-                        创建于 {dateFormat.format(new Date(created_at))} · {fetch_count ? `拉取 ${fetch_count} 次` : '尚未拉取'}
-                        {last_fetched_at && ` · 最近 ${dateFormat.format(new Date(last_fetched_at))}`}
+                        创建于 {dateFormat.format(new Date(created_at))} · {formatFetchStatus(fetch_count, last_fetched_at)}
                       </p>
                     </li>
                   )
