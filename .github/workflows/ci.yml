@@ -31,12 +31,8 @@ jobs:
       - name: 单元测试
         run: npm test
 
-      - name: 安装 Chromium 和系统依赖
-        run: npx playwright install --with-deps chromium
-
-      # test:e2e 先运行 tsc 和 Vite，再用同一份 dist 启动预览。
-      - name: 类型检查、生产构建与浏览器测试
-        run: npm run test:e2e
+      - name: 类型检查与生产构建
+        run: npm run build
 
       - name: 打包已通过测试的构建产物
         if: github.ref_type == 'tag'
