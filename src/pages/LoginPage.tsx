@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { CalendarCheck2, LockKeyhole, QrCode } from 'lucide-react'
+import { LockKeyhole, QrCode } from 'lucide-react'
 import { toast } from 'sonner'
 import { authApi } from '@/api/auth'
 import { getApiErrorMessage } from '@/api/client'
+import { BrandLogo } from '@/components/BrandLogo'
 import { PasswordInput } from '@/components/PasswordInput'
 import { PrivacyNoticeDialog } from '@/components/PrivacyNoticeDialog'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -88,10 +89,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>
-            <h1 className="flex items-center gap-2 text-lg font-semibold">
-              <CalendarCheck2 className="size-5" />
-              聚合截止线
-            </h1>
+            <h1><BrandLogo className="w-40" /></h1>
           </CardTitle>
           <CardDescription>仅限重庆邮电大学用户，请使用统一认证登录。</CardDescription>
         </CardHeader>

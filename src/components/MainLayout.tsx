@@ -1,5 +1,5 @@
-import { CalendarCheck2 } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router'
+import { BrandLogo } from '@/components/BrandLogo'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { useSession } from '@/hooks/useSession'
 import { cn } from '@/lib/utils'
@@ -16,9 +16,8 @@ export function MainLayout() {
   return (
     <div className="min-h-svh bg-muted/10">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background px-4 py-3">
-        <Link to="/home" aria-label="聚合截止线首页" className="flex items-center gap-2 font-semibold">
-          <CalendarCheck2 className="size-5" />
-          聚合截止线
+        <Link to="/home" aria-label="聚合截止线首页">
+          <BrandLogo />
         </Link>
         <nav className="order-last flex w-full gap-1 sm:order-none sm:w-auto" aria-label="主导航">
           {navigation.map(({ to, label }) => (
