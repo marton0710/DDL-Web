@@ -33,8 +33,8 @@ export const authApi = {
     })
   },
 
-  getCurrentUser() {
-    return apiRequest<CurrentUser>('/api/auth/me')
+  getCurrentUser(signal?: AbortSignal) {
+    return apiRequest<CurrentUser>('/api/auth/me', { signal })
   },
 
   logout() {
