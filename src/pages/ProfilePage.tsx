@@ -16,7 +16,7 @@ import { useAuthenticationError } from '@/hooks/useAuthenticationError'
 import { useSession } from '@/hooks/useSession'
 
 export default function ProfilePage() {
-  const { displayName, setDisplayName } = useSession()
+  const { setDisplayName } = useSession()
   const handleUnauthorized = useAuthenticationError()
   const [account, setAccount] = useState<CurrentUser | 'loading' | 'error'>('loading')
   const [statuses, setStatuses] = useState<Partial<Record<PlatformName, PlatformStatus>>>({})
@@ -55,9 +55,7 @@ export default function ProfilePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold">我的</h1>
-          <p className="mt-1 text-sm wrap-anywhere text-muted-foreground">
-            {user?.name || displayName || '同学'} · 重庆邮电大学统一认证
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">重庆邮电大学统一认证</p>
         </div>
         <AccountActions username={user?.name ?? ''} />
       </div>
